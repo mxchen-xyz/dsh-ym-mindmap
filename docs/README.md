@@ -16,6 +16,7 @@
 | [UI-设计参考-其他思维导图产品.md](./UI-设计参考-其他思维导图产品.md) | XMind / MindMeister / Whimsical / mind-elixir 的 UI 对照 + 节点快捷键 |
 | [设计修订-v2-工作区级导图与会话节点.md](./设计修订-v2-工作区级导图与会话节点.md) | v2 修订原文（**已并入主 SOP**，存为修订过程存档） |
 | [../preview/dsh-ym-mindmap-preview.html](../preview/dsh-ym-mindmap-preview.html) | **界面效果预览**（HTML mock，可点） · 说明 [preview/README.md](../preview/README.md) |
+| **[界面预览/](./界面预览/)** | **真机运行截图**（5 张：主画布 / 子导图 / 文档弹窗 / 会话弹窗 / 宽视口）→ 根 [README.md](../README.md) 开头已内嵌 |
 | [审查-功能缺口-2612232313.md](./审查-功能缺口-2612232313.md) | **功能缺口审查（版本 2612232313 · 历史快照）**：对照 SOP 验收清单，未实现/部分实现清单 G-01…G-28（后续已修） |
 | **[运维-安装与排障.md](./运维-安装与排障.md)** | **说「安装」就照这个做**：构建 → 安装/重载 → 验证 → 上次踩的坑（`ctx.uiWorkspace` 未 inject 导致 occupant 消失）→ 回滚 → 打包 |
 | [测试用例-UI验收-2612232355.md](./测试用例-UI验收-2612232355.md) | **UI 验收测试用例（版本 2612232355 · 历史快照）**：按设计图 + SOP §10 编的用例（ENT/VIS/EDIT/MAP/DOC/SESS/MENU/SAFE），带 CUA 操作记录 |
