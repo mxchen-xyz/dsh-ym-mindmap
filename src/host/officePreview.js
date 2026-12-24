@@ -35,6 +35,16 @@ for tb in d.tables[:20]:
 print(json.dumps({'ok': True, 'blocks': blocks}, ensure_ascii=False))
 `
 
+const CSV_PY = `
+import sys, json, csv
+rows = []
+with open(sys.argv[1], newline='', encoding='utf-8-sig', errors='replace') as f:
+    for i, row in enumerate(csv.reader(f)):
+        if i >= 120: break
+        rows.append(row[:30])
+print(json.dumps({'ok': True, 'sheets': [{'name': 'CSV', 'rows': rows}]}, ensure_ascii=False))
+`
+
 let cachedPython
 function pythonCommand() {
   if (cachedPython) return cachedPython
@@ -51,13 +61,19 @@ function pythonCommand() {
 }
 
 function runPy(script, file) {
-  const r = spawnSync(pythonCommand(), ['-c', script, file], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30000 })
+  // Windows 上 Python 的 stdout 默认是 GBK（locale）→ JSON 的中文变乱码；强制 UTF-8
+  const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
+  const r = spawnSync(pythonCommand(), ['-c', script, file], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30000, env })
   if (r.status !== 0) throw new Error(String(r.stderr || r.error || 'python failed').slice(0, 300))
   const out = String(r.stdout || '').trim()
   return JSON.parse(out)
 }
 
-export function excelPreview(absPath) { return runPy(EXCEL_PY, absPath) }
+export function excelPreview(absPath) {
+  // .csv 不能用 openpyxl 读（会抛「File is not a zip file」）→ 走 csv 模块
+  if (/\.csv$/i.test(String(absPath))) return runPy(CSV_PY, absPath)
+  return runPy(EXCEL_PY, absPath)
+}
 export function wordPreview(absPath) { return runPy(WORD_PY, absPath) }
 
 // ── 新建空白 Word / Excel（python-docx / openpyxl 生成最小可用文件）──────────
