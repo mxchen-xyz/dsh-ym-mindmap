@@ -7,7 +7,7 @@
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { MAPS_DIR, MAX_SAVE_BYTES } from '../shared/constants.js'
-import { parseMarkdown } from './markdown.js'
+import { parseMarkdown, renderMarkdown } from './markdown.js'
 import { confine } from './confine.js'
 
 /** mapId 只允许安全字符（防路径穿越）。 */
@@ -45,4 +45,31 @@ export async function writeChildMap(workspace, mapId, markdown) {
   await writeFile(path, markdown, 'utf8')
   const info = await stat(path)
   return { path, bytes, mtimeMs: info.mtimeMs }
+}
+
+/** 子导图是否存在（不读内容）。 */
+export async function childMapExists(workspace, mapId) {
+  if (!safeMapId(mapId)) return false
+  try { await stat(mapFileOf(workspace, mapId)); return true } catch { return false }
+}
+
+/** 生成一个还不存在的 mapId：优先用 title 当 mapId，撞了就叫 m2 / m3 … */
+export async function newMapId(workspace, title = '') {
+  const base = String(title || 'submap').trim().replace(/[^A-Za-z0-9._\-\u4e00-\u9fff]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 40) || 'submap'
+  let id = base
+  let n = 1
+  while (await childMapExists(workspace, id)) { n += 1; id = `${base}-${n}` }
+  return id
+}
+
+/** 新建一张子导图：只给一棵中心节点（默认文字 = title，缺省「子主题」）→ 写 .dsh/mindmaps/<mapId>.md。 */
+export async function createChildMap(workspace, { mapId, title } = {}) {
+  const text = String(title ?? '').trim() || '子主题'
+  const id = mapId ? String(mapId) : await newMapId(workspace, text)
+  if (!safeMapId(id)) throw new Error('invalid mapId')
+  if (await childMapExists(workspace, id)) throw new Error(`map already exists: ${id}`)
+  const tree = { id: 'root', text, note: '', markers: [], children: [] }
+  const markdown = renderMarkdown(tree)
+  const out = await writeChildMap(workspace, id, markdown)
+  return { mapId: id, path: out.path, bytes: out.bytes, tree, markdown }
 }

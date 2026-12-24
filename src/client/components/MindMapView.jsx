@@ -46,6 +46,11 @@ export async function loadChildMap(workspaceId, mapId) {
   const res = await fetch(`${BASE}/map?workspaceId=${encodeURIComponent(workspaceId)}&mapId=${encodeURIComponent(mapId)}`)
   return res.json()
 }
+export async function createChildMap(workspaceId, title, mapId) {
+  const body = mapId ? { workspaceId, title, mapId } : { workspaceId, title }
+  const res = await fetch(`${BASE}/map/new`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  return res.json()
+}
 export async function loadSessionActivity(sessionId) {
   const res = await fetch(`${BASE}/session-activity?sessionId=${encodeURIComponent(sessionId)}`)
   return res.json()
@@ -301,6 +306,11 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     n.sessionRef = null; n.markers = (n.markers ?? []).filter((m) => !/^session:/.test(m))
     commit(next)
   }
+  const doUnbindMap = (id) => {
+    const next = cloneTree(tree); const n = findNode(next, id); if (!n) return
+    n.mapRef = null; n.markers = (n.markers ?? []).filter((m) => !/^(map:|map-summary:)/.test(m))
+    commit(next)
+  }
   const bindDocLocal = (nodeId, path, meta) => {
     const next = cloneTree(tree); const n = findNode(next, nodeId); if (!n) return
     n.docRef = { kind: 'local', path, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.summary ? { preview: meta.summary } : {}) }; n.sessionRef = null; n.mapRef = null
@@ -319,6 +329,22 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     n.sessionRef = { sessionId }; n.docRef = null; n.mapRef = null
     n.markers = (n.markers ?? []).filter((m) => !/^(doc:|session:|map:|map-summary:)/.test(m))
     commit(next)
+  }
+  // 新建子导图：POST /map/new → 拿到 mapId → 把节点挂上 mapRef（互斥，清 docRef/sessionRef）
+  const doCreateChildMap = async (nodeId) => {
+    const node = findNode(tree, nodeId)
+    if (!node) return
+    const title = bareRenameText(node.text) || '子主题'
+    try {
+      const r = await createChildMap(workspaceId, title)
+      if (!r || r.ok === false || !r.mapId) { setNotice('创建子导图失败：' + ((r && r.error) || '未知错误')); return }
+      const next = cloneTree(tree); const n = findNode(next, nodeId); if (!n) return
+      n.mapRef = { mapId: r.mapId }
+      n.docRef = null; n.sessionRef = null
+      n.markers = (n.markers ?? []).filter((m) => !/^(doc:|session:|map:|map-summary:)/.test(m))
+      commit(next)
+      setNotice(`已创建子导图「${title}」（.dsh/mindmaps/${r.mapId}.md）→ 点卡片前往`)
+    } catch (e) { setNotice('创建子导图失败：' + (e && e.message ? e.message : e)) }
   }
 
   // ── 会话状态 / 正在做什么 ─────────────────────────────────
@@ -699,8 +725,10 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       case 'toggleFold': doToggleFold(id); break
       case 'bindDoc': setPanel({ type: 'doc', nodeId: id }); break
       case 'bindSess': setPanel({ type: 'sess', nodeId: id }); break
+      case 'createMap': doCreateChildMap(id); break
       case 'unbindDoc': doUnbindDoc(id); break
       case 'unbindSess': doUnbindSess(id); break
+      case 'unbindMap': doUnbindMap(id); break
       case 'openDoc': if (n?.docRef) { if (n.docRef.kind === 'url') { if (isHttpUrl(n.docRef.url)) window.open?.(n.docRef.url, '_blank', 'noopener'); else setNotice('只允许 http(s) 链接') } else { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openFilePreview(n.docRef.path); else openDoc(n.docRef.path, id) } } break
       case 'openSess': if (n?.sessionRef) openSessionById(n.sessionRef.sessionId); break
       case 'goMap': if (n?.mapRef) gotoMap(n.mapRef.mapId); break
@@ -886,7 +914,8 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   items.push(['addChild', '＋ 子节点'], ['addSibling', '＋ 同级'], ['rename', '✎ 改名'], ['remove', '🗑 删除'], ['---', '—'])
   if (k === 'doc') items.push(['unbindDoc', '🔗 解绑文档'])
   if (k === 'sess') items.push(['unbindSess', '🔗 解绑会话'])
-  items.push(['bindDoc', '📄 挂文件…'], ['bindSess', '👤 绑会话…'], ['---', '—'])
+  if (k === 'map') items.push(['unbindMap', '🔗 解绑子导图'])
+  items.push(['bindDoc', '📄 挂文件…'], ['bindSess', '👤 绑会话…'], ['createMap', '🧭 新建子导图'], ['---', '—'])
   items.push(['toggleFold', isFolded(node) ? '＋ 展开' : '− 折叠'])
   items.push(['---', '—'])
   items.push(['__palette', '🎨 节点主题色 ▸'])

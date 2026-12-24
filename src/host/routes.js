@@ -23,7 +23,7 @@ import { listWorkspaces, getWorkspace, memberSessions, readWorkspaceMap, writeWo
 import { readDocRaw, saveDocRaw, docThumb, listDocs } from './docs.js'
 import { activityFromEvents } from './sessionActivity.js'
 import { transcriptFromEvents } from './sessionTranscript.js'
-import { readChildMap, writeChildMap } from './maps.js'
+import { readChildMap, writeChildMap, createChildMap } from './maps.js'
 import { llmSummarize, localSummary } from './docSummary.js'
 import { excelPreview, wordPreview } from './officePreview.js'
 import { buildExportZip } from './exportHtml.js'
@@ -233,6 +233,17 @@ export function createHandler(ctx) {
         if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
         const m = await readChildMap(ws, url.searchParams.get('mapId') ?? '')
         return sendJson(res, { ok: true, ...m })
+      }
+
+      // 新建子导图：<ws>/.dsh/mindmaps/<mapId>.md（只有中心节点）。不给 mapId 时按 title 生成、撞名加后缀。
+      if (route === '/map/new' && method === 'POST') {
+        const body = await readBody(req)
+        const ws = getWorkspace(ctx, String(body.workspaceId ?? ''))
+        if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
+        try {
+          const out = await createChildMap(ws, { mapId: body.mapId ? String(body.mapId) : undefined, title: body.title })
+          return sendJson(res, { ok: true, mapId: out.mapId, path: out.path, bytes: out.bytes, tree: out.tree, markdown: out.markdown })
+        } catch (e) { return sendJson(res, { ok: false, error: String(e?.message ?? e) }, 400) }
       }
 
       // U5：挂文档 → 读文档（本地 md 或 URL）→ 模型给「缩略图」{ title, summary }。模型不可用→本地兜底。

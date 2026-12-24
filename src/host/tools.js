@@ -11,7 +11,7 @@
 import { findNode, renderMarkdown, parseMarkdown } from './markdown.js'
 import { memberSessions, readWorkspaceMap, writeWorkspaceMap } from './workspace.js'
 import { listDocs, readDocRaw, saveDocRaw } from './docs.js'
-import { readChildMap, writeChildMap } from './maps.js'
+import { readChildMap, writeChildMap, createChildMap } from './maps.js'
 import { addChild, addSibling, addParent, renameNode, removeNode, reparent, toggleFold, cloneTree } from '../client/lib/treeOps.js'
 
 /** 去掉节点 markers 里的 ref 记号（doc:/session:/map:/map-summary:），保留其它（fold/left/…）。 */
@@ -242,6 +242,29 @@ export function createTools(ctx) {
       parameters: { type: 'object', properties: { workspaceId: wsParam, nodeId: nodeIdParam, mapId: { type: 'string' } }, required: ['nodeId', 'mapId'] },
       output: BIND_OUTPUT,
       execute: async (a, exec) => bindMapTree(wsOf(a.workspaceId, exec), { nodeId: a.nodeId, mapId: a.mapId }),
+    },
+    {
+      name: 'mindmap_map_create',
+      description: '新建一张子导图（.dsh/mindmaps/<mapId>.md，只有中心节点）并挂到节点上。传 nodeId 时顺手 bind；title 缺省用节点文字。',
+      parameters: { type: 'object', properties: { workspaceId: wsParam, nodeId: nodeIdParam, title: { type: 'string' }, mapId: { type: 'string' } }, required: ['nodeId'] },
+      output: {
+        schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, mapId: { type: 'string' }, path: { type: 'string' }, nodeId: { type: 'string' } }, required: ['ok'] },
+        render: (_a, v) => [{ type: 'text', text: `created submap ${v.mapId ?? ''} → ${v.path ?? ''}（已挂到节点 ${v.nodeId ?? ''}）` }],
+      },
+      execute: async (a, exec) => {
+        const ws = wsOf(a.workspaceId, exec)
+        const map = await readWorkspaceMap(ws)
+        if (!map.exists) throw new Error('mindmap not found')
+        const node = findNode(map.tree, a.nodeId)
+        if (!node) throw new Error('node not found')
+        const out = await createChildMap(ws, { mapId: a.mapId, title: a.title || node.text || '子主题' })
+        stripRefMarkers(node)
+        node.mapRef = { mapId: out.mapId }
+        node.docRef = null
+        node.sessionRef = null
+        await writeWorkspaceMap(ws, renderMarkdown(map.tree))
+        return { ok: true, mapId: out.mapId, path: out.path, nodeId: a.nodeId }
+      },
     },
     {
       name: 'mindmap_map_unbind',
