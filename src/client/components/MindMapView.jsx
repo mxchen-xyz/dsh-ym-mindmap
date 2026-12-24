@@ -853,6 +853,12 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
             : h('button', { key: `c${i}`, className: 'crumb-btn', onClick: () => goCrumb(c.idx) }, c.title)),
           h('span', { className: 'file' }, pathStack.length ? `.dsh/mindmaps/${pathStack[pathStack.length - 1].mapId}.md` : '.dsh/mindmap.md')),
         h('button', { title: '重读', onClick: reloadCurrent }, '⟳'),
+        // 缩放三按钮：放在 ⟳ 旁边（原来浮在右下角会被底部提示条挡住）
+        h('span', { className: 'zoomrow' },
+          h('button', { title: '放大', onClick: () => setZoom({ ...zoom, scale: Math.min(2, zoom.scale + 0.15) }) }, '＋'),
+          h('button', { title: '适应画布', onClick: fitView }, '⤢'),
+          h('button', { title: '缩小', onClick: () => setZoom({ ...zoom, scale: Math.max(0.4, zoom.scale - 0.15) }) }, '－'),
+        ),
       ),
       // 面包屑下方、竖排的布局切换图标：逻辑图 / 思维导图
       h('div', { className: 'layoutdock' },
@@ -919,11 +925,6 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
         }),
       ),
       h('div', { className: 'hintbar' }, 'Enter 同级 · Tab 子节点 · Ctrl+Enter 父节点 · F2 改名 · Delete 删除 · 拖拽换父级 · Ctrl+Z 撤销 · 右键节点 → 菜单'),
-      h('div', { className: 'zoomrow' },
-        h('button', { onClick: () => setZoom({ ...zoom, scale: Math.min(2, zoom.scale + 0.15) }) }, '＋'),
-        h('button', { onClick: fitView }, '⤢'),
-        h('button', { onClick: () => setZoom({ ...zoom, scale: Math.max(0.4, zoom.scale - 0.15) }) }, '－'),
-      ),
     ),
     // 右键菜单
     ctx ? h(ContextMenuView, { React, node: findNode(tree, ctx.id), x: ctx.x, y: ctx.y, onClose: () => setCtx(null), onAction: onMenuAction }) : null,
