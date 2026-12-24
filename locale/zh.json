@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "title": "dsh-ym-mindmap 思维导图",
+    "description": "工作区级思维导图：一个工作区一张，存在 .dsh/mindmap.md。节点可挂文档、会话（带状态）、子思维导图。",
+    "detail": "docs/DETAIL.md"
+  },
+  "view": {
+    "tab": "思维导图"
+  },
+  "empty": {
+    "title": "这个工作区还没有思维导图",
+    "create": "＋ 新建思维导图",
+    "fromChat": "从对话生成"
+  }
+}

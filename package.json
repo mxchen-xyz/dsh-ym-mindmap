@@ -1,0 +1,52 @@
+{
+  "name": "dsh-ym-mindmap",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "DSH web plugin: one workspace-level mind map stored as Markdown in <workspace>/.dsh/mindmap.md. Nodes can hold local/online documents, sessions (with live status), and child mind maps.",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "mindmap",
+    "mind-elixir",
+    "markdown"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src/**",
+    "lib/**",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/run-all.cjs"
+  }
+}

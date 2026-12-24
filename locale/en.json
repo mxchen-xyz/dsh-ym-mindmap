@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "title": "dsh-ym-mindmap",
+    "description": "Workspace-level mind map: one map per workspace stored in .dsh/mindmap.md. Nodes can hold local/online documents, sessions with live status, and child mind maps.",
+    "detail": "docs/DETAIL.md"
+  },
+  "view": {
+    "tab": "Mind Map"
+  },
+  "empty": {
+    "title": "This workspace has no mind map yet",
+    "create": "+ New mind map",
+    "fromChat": "Generate from chat"
+  }
+}
