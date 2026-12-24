@@ -47,6 +47,12 @@ async function tryReadDoc(ctx, ws, path) {
     }
     if (fk === 'excel') return { kind: 'excel', ...(await excelPreview(abs)) }
     if (fk === 'word') return { kind: 'word', ...(await wordPreview(abs)) }
+    if (fk === 'text') {
+      const buf = await readFile(abs)
+      const LIMIT = 200 * 1024
+      const truncated = buf.length > LIMIT
+      return { kind: 'text', text: buf.subarray(0, LIMIT).toString('utf8'), bytes: buf.length, truncated }
+    }
     return null
   } catch (e) { return { kind: 'missing', error: String(e?.message ?? e) } }
 }

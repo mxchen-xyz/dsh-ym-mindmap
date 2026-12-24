@@ -188,7 +188,7 @@ export function createMindMapView(React, extras = {}) {
         genNote ? h('div', { className: 'mmd-toast' }, genNote) : null)
     }
     return h('div', { className: 'dsh-ym-mindmap-root', ref: rootRef },
-      h(MindMapCanvas, { React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessionStatus, onReload: () => setTick((n) => n + 1) }))
+      h(MindMapCanvas, { React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessionStatus, sessionId, onReload: () => setTick((n) => n + 1) }))
   }
 }
 
@@ -208,7 +208,7 @@ export function EmptyStateView({ React, onCreate, onGenerate, t }) {
 }
 
 // ── 画布（preview 的 .canvas + .canvastop）──────────────────────
-export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessionStatus, onReload }) {
+export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessionStatus, sessionId, onReload }) {
   const h = React.createElement
   const canvasRef = React.useRef(null)
   const worldRef = React.useRef(null)
@@ -420,6 +420,52 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     return false
   }
 
+  // 点 Word / Excel / txt 节点 → DSH 文档浮窗（已定方案 B）：
+  //   openResource(file 地址) 先按停靠 tab 开 → 找刚开的 tab → float(tab.id, rect) 放大到 860×640 居中。
+  // 注意：`float()` 只对停靠（host==='dock'）的 tab 生效（host!=='dock' 直接 return），
+  // 所以不能一开始就 destination:'float'（那样是默认 380×300 的浮窗，再 float() 是空操作）。
+  // TabRecord = { id, kind, contentId, title }，没有 address —— 资源 tab 的 contentId 就是地址本身。
+  // openResource 抛错 / 不可用 → 返回 false，由调用方回落自家 FilePreviewModal（兜底）。
+  const openFileFloat = (path) => {
+    if (!sidebarRight || typeof sidebarRight.openResource !== 'function' || !sessionId) return false
+    try {
+      // dsh-resource://file/session/<sessionId>/<path>：每段 encodeURIComponent（: 保持原样）
+      const encPath = String(path).split('/').map((s) => encodeURIComponent(s)).join('/')
+      const addr = `dsh-resource://file/session/${encodeURIComponent(sessionId)}/${encPath}`
+      const wasExpanded = typeof sidebarRight.isExpanded === 'function' ? sidebarRight.isExpanded() : undefined
+      sidebarRight.openResource(addr)   // 停靠开（会展开右栏），随后 float 出来
+      let tab
+      try {
+        const act = typeof sidebarRight.active === 'function' ? sidebarRight.active() : undefined
+        if (act && act.contentId === addr) tab = act
+        if (!tab && typeof sidebarRight.tabsIn === 'function') {
+          const tabs = sidebarRight.tabsIn(sessionId) || []
+          tab = tabs.filter((x) => x && x.contentId === addr).slice(-1)[0]
+        }
+      } catch { /* ignore */ }
+      if (tab && typeof sidebarRight.float === 'function') {
+        const vw = window.innerWidth || 1280
+        const vh = window.innerHeight || 800
+        const w = Math.min(860, Math.round(vw * 0.92))
+        const h = Math.min(640, Math.round(vh * 0.88))
+        sidebarRight.float(tab.id, { x: Math.round((vw - w) / 2), y: Math.round((vh - h) / 2), width: w, height: h })
+      }
+      // 跟会话浮窗一样：openResource 默认会展开右栏，浮出来之后收回去
+      if (wasExpanded === false && typeof sidebarRight.isExpanded === 'function' && sidebarRight.isExpanded() && typeof sidebarRight.toggleExpanded === 'function') sidebarRight.toggleExpanded()
+      return true
+    } catch (e) { return false }
+  }
+
+  // 点「在线 URL」文档节点 → 右侧 Sidebar 的 DSH 内置浏览器 tab（openTab('browser', { params: { url } })）。
+  // 不开新窗口；内置浏览器不可用时退回 window.open。
+  const openDocUrl = (url) => {
+    if (!isHttpUrl(url)) { setNotice('只允许 http(s) 链接'); return }
+    if (sidebarRight && typeof sidebarRight.openTab === 'function') {
+      try { sidebarRight.openTab('browser', { params: { url } }); return } catch { /* fall through */ }
+    }
+    window.open?.(url, '_blank', 'noopener')
+  }
+
   // 5s 轮询：会话状态 + 正在做什么（无订阅 API → 定时器）
   React.useEffect(() => {
     let alive = true
@@ -519,9 +565,8 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     if (!n) return
     const k = kindOfNode(n)
     if (k === 'doc' && hit) {
-      if (n.docRef.kind !== 'url') { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openFilePreview(n.docRef.path); else openDoc(n.docRef.path, id) }
-      else if (isHttpUrl(n.docRef.url)) window.open?.(n.docRef.url, '_blank', 'noopener')
-      else setNotice('只允许 http(s) 链接')
+      if (n.docRef.kind !== 'url') { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openNonMdPreview(n.docRef.path); else openDoc(n.docRef.path, id) }
+      else openDocUrl(n.docRef.url)
       return
     }
     if (k === 'sess' && hit) { if (!openSessionFloat(n.sessionRef.sessionId)) openSessionModal(n.sessionRef.sessionId); return }
@@ -559,18 +604,23 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       else setFileModal({ path, data: j })
     } catch (e) { setFileModal({ path, error: String(e) }) }
   }
+  // Word / Excel / txt：先走 DSH 文档浮窗（已定 B），openResource 不可用/抛错 → 回落自家 FilePreviewModal
+  const openNonMdPreview = (path) => { if (openFileFloat(path)) return; openFilePreview(path) }
   // 丢失的文件 → 「＋ 新建此文件」：走 POST /docraw/new（同一个接口），成功后打开编辑页。
   // 若其实又存在了（400 文件已存在）→ 直接打开它。
   const createMissingDoc = async (m) => {
     if (!m || !m.path) return
     try {
+      const fk = fileKindOf(m.path)
       const r = await newDocFile(workspaceId, m.path)
       if (r && r.ok === true) {
         setMissing(null)
         setNotice('已新建：' + (r.path || m.path))
-        setDocModal({ path: r.path || m.path, content: `# ${String(m.path).split('/').pop().replace(/\.(md|markdown)$/i, '')}\n`, mode: 'edit' })
+        if (fk && fk !== 'md') openNonMdPreview(r.path || m.path)   // .xlsx→Excel 空表、.txt→文本（按后缀）
+        else setDocModal({ path: r.path || m.path, content: `# ${String(m.path).split('/').pop().replace(/\.(md|markdown)$/i, '')}\n`, mode: 'edit' })
       } else if (r && /已存在/.test(String(r.error ?? ''))) {
-        setMissing(null); openDoc(m.path, m.nodeId)
+        setMissing(null)
+        if (fk && fk !== 'md') openNonMdPreview(m.path); else openDoc(m.path, m.nodeId)
       } else setNotice('新建失败：' + ((r && r.error) || '未知错误'))
     } catch (e) { setNotice('新建失败：' + (e && e.message ? e.message : e)) }
   }
@@ -754,7 +804,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       case 'unbindDoc': doUnbindDoc(id); break
       case 'unbindSess': doUnbindSess(id); break
       case 'unbindMap': doUnbindMap(id); break
-      case 'openDoc': if (n?.docRef) { if (n.docRef.kind === 'url') { if (isHttpUrl(n.docRef.url)) window.open?.(n.docRef.url, '_blank', 'noopener'); else setNotice('只允许 http(s) 链接') } else { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openFilePreview(n.docRef.path); else openDoc(n.docRef.path, id) } } break
+      case 'openDoc': if (n?.docRef) { if (n.docRef.kind === 'url') openDocUrl(n.docRef.url); else { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openNonMdPreview(n.docRef.path); else openDoc(n.docRef.path, id) } } break
       case 'openSess': if (n?.sessionRef) openSessionById(n.sessionRef.sessionId); break
       case 'goMap': if (n?.mapRef) gotoMap(n.mapRef.mapId); break
       default: break
@@ -934,7 +984,7 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   if (!node) return null
   const k = node?.docRef ? 'doc' : node?.sessionRef ? 'sess' : node?.mapRef ? 'map' : 'plain'
   const items = []
-  if (k === 'doc') items.push(['openDoc', node.docRef.kind === 'url' ? '↗ 在浏览器打开' : ((fileKindOf(node.docRef.path) || 'md') !== 'md' ? '👁 预览文件' : '📄 打开（预览 / 编辑）')])
+  if (k === 'doc') items.push(['openDoc', node.docRef.kind === 'url' ? '🌐 在右侧浏览器打开' : ((fileKindOf(node.docRef.path) || 'md') !== 'md' ? '👁 预览文件' : '📄 打开（预览 / 编辑）')])
   if (k === 'sess') items.push(['openSess', '↪ 打开会话'])
   if (k === 'map') items.push(['goMap', '🧭 前往该思维导图'])
   items.push(['addChild', '＋ 子节点'], ['addSibling', '＋ 同级'], ['rename', '✎ 改名'], ['remove', '🗑 删除'], ['---', '—'])
@@ -980,10 +1030,20 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
   const [loading, setLoading] = React.useState(false)
   const [summary, setSummary] = React.useState(null)   // {title, summary, via}
   const [error, setError] = React.useState('')
-  const [newOpen, setNewOpen] = React.useState('')      // '' | 'file' | 'folder'
+  const [newOpen, setNewOpen] = React.useState('')      // '' | 'file' | 'folder' | 'menu'
+  const [newKind, setNewKind] = React.useState('md')   // 'md' | 'word' | 'excel' | 'text'
   const [newPath, setNewPath] = React.useState('')
   const [newErr, setNewErr] = React.useState('')
   const [busy, setBusy] = React.useState(false)
+
+  // 新建文件 4 种类型（草图 §2 类型选择 popover）
+  const NEW_KINDS = [
+    { id: 'md', ico: '📄', name: 'Markdown 文档', desc: '默认，弹编辑页', ext: '.md' },
+    { id: 'word', ico: '📝', name: 'Word 文档', desc: '建空文档', ext: '.docx' },
+    { id: 'excel', ico: '📊', name: 'Excel 表格', desc: '建空工作簿', ext: '.xlsx' },
+    { id: 'text', ico: '📃', name: '纯文本 txt', desc: '', ext: '.txt' },
+  ]
+  const kindInfo = NEW_KINDS.find((k) => k.id === newKind) || NEW_KINDS[0]
 
   const load = () => {
     let alive = true
@@ -1015,21 +1075,24 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
   const tabBtn = (id, label) => h('button', { key: id, className: 'bp-tab' + (tab === id ? ' on' : ''), onClick: () => { setTab(id); setSummary(null); setError('') } }, label)
   const toggleDir = (path) => setCollapsed((c) => { const n = { ...c }; if (n[path]) delete n[path]; else n[path] = true; return n })
 
-  // 新建 md 文件 / 新建文件夹：成功后重新拉树，新文件自动读到缩略图（待保存）。
+  // 新建文件（4 类型）/ 新建文件夹：成功后重新拉树，新文件自动读到缩略图（待保存）。
   const createNew = async () => {
     const raw = newPath.trim()
     if (!raw || busy) return
     setBusy(true); setNewErr('')
     try {
-      const kind = newOpen  // 'file' | 'folder'
-      const r = await fetch(`${BASE}/${kind === 'folder' ? 'folder/new' : 'docraw/new'}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspaceId, path: raw }) })
+      const mode = newOpen  // 'file' | 'folder'
+      const body = mode === 'file' ? { workspaceId, path: raw, kind: newKind } : { workspaceId, path: raw }
+      const r = await fetch(`${BASE}/${mode === 'folder' ? 'folder/new' : 'docraw/new'}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       const j = await r.json()
       if (!j || j.ok === false) { setNewErr(j?.error || '新建失败'); return }
       setNewOpen(''); setNewPath(''); setNewErr('')
       load()                                   // 重新拉树
-      if (kind === 'file') pickLocal(j.path)   // 新文件选中 → 读缩略图 → 「保存并挂到节点」
+      if (mode === 'file') pickLocal(j.path)   // 新文件选中 → 读缩略图 → 「保存并挂到节点」
     } catch (e) { setNewErr(String(e)) } finally { setBusy(false) }
   }
+  // 点「＋ 新建文件」→ 开/关类型选择 popover；选一种 → 进入输入行
+  const pickNewKind = (id) => { setNewKind(id); setNewOpen('file'); setNewErr(''); setNewPath('') }
 
   // q 非空：只显示路径命中的文件，祖先目录强制展开（不理会 collapsed）。
   const ql = q.trim().toLowerCase()
@@ -1067,13 +1130,25 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
       ? h('div', { className: 'bp-zone' },
           h('input', { className: 'bp-input', placeholder: '搜索当前工作区的文件…', value: q, onChange: (e) => setQ(e.target.value) }),
           h('div', { className: 'bp-toolbar' },
-            h('button', { className: 'bp-tbtn' + (newOpen === 'file' ? ' on' : ''), onClick: () => { setNewOpen(newOpen === 'file' ? '' : 'file'); setNewErr(''); setNewPath('') } }, '＋ 新建 md 文件'),
+            h('button', { className: 'bp-tbtn' + ((newOpen === 'file' || newOpen === 'menu') ? ' on' : ''), onClick: () => { const n = newOpen === 'menu' ? '' : 'menu'; setNewOpen(n); setNewErr(''); setNewPath('') } }, '＋ 新建文件 ▾'),
             h('button', { className: 'bp-tbtn' + (newOpen === 'folder' ? ' on' : ''), onClick: () => { setNewOpen(newOpen === 'folder' ? '' : 'folder'); setNewErr(''); setNewPath('') } }, '＋ 新建文件夹')),
-          newOpen ? h('div', null,
+          newOpen === 'menu' ? h('div', { className: 'bp-typemenu' },
+            h('div', { className: 'bp-tm-h' }, '新建哪种文件？'),
+            NEW_KINDS.map((k) => h('button', { key: k.id, className: 'bp-tm-row', onClick: () => pickNewKind(k.id) },
+              h('span', { className: 'bp-tm-ico' }, k.ico),
+              h('span', { className: 'bp-tm-t' }, k.name,
+                k.desc ? h('span', { className: 'bp-tm-d' }, ' · ' + k.desc) : null),
+              h('span', { className: 'bp-tm-ext' }, k.ext))))
+            : null,
+          newOpen === 'file' || newOpen === 'folder' ? h('div', null,
+            newOpen === 'file'
+              ? h('div', { className: 'bp-hint' }, '新建' + kindInfo.name + ' · 相对路径（如 notes/周报）')
+              : null,
             h('div', { className: 'bp-inline-new' },
-              h('input', { className: 'bp-input', autoFocus: true, placeholder: newOpen === 'folder' ? '新文件夹名（可带相对路径），如 notes/2026-12' : '相对路径，如 notes/方案.md', value: newPath, onChange: (e) => setNewPath(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') createNew() } }),
+              newOpen === 'file' ? h('span', { className: 'bp-tm-ico' }, kindInfo.ico) : null,
+              h('input', { className: 'bp-input', autoFocus: true, placeholder: newOpen === 'folder' ? '新文件夹名（可带相对路径），如 notes/2026-12' : '相对路径，如 notes/周报', value: newPath, onChange: (e) => setNewPath(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') createNew() } }),
               h('button', { className: 'bp-btn primary', onClick: createNew, disabled: busy || !newPath.trim() }, newOpen === 'folder' ? '创建' : '创建并挂上')),
-            newOpen === 'file' ? h('div', { className: 'bp-hint' }, '📁 会自动建：' + (newPath.includes('/') ? newPath.slice(0, newPath.lastIndexOf('/')) + '/' : '（当前目录）') + '　｜　后缀省略 → 自动补 .md') : null,
+            newOpen === 'file' ? h('div', { className: 'bp-hint' }, '📁 会自动建：' + (newPath.includes('/') ? newPath.slice(0, newPath.lastIndexOf('/')) + '/' : '（当前目录）') + '　｜　后缀省略 → 自动补 ' + kindInfo.ext) : null,
             newErr ? h('div', { className: 'bp-hint err' }, '新建失败：' + newErr) : null) : null,
           h('div', { className: 'bp-tree' },
             entries === null ? h('div', { className: 'bp-empty' }, '加载中…') : null,
@@ -1086,7 +1161,7 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
               : h('button', { key: 'f:' + r.path, className: 'bp-trow bp-tfile' + (picked === r.path ? ' on' : ''), style: { paddingLeft: 6 + r.depth * 16 + 14 }, onClick: () => pickLocal(r.path), title: r.path },
                   h('span', { className: 'bp-tw' }), h('span', { className: 'bp-ico' }, '📄'), h('span', { className: 'bp-nm' }, highlight(r.name, r.path)))),
             rows.length === 0 && rootFiles.length === 0 && entries !== null
-              ? h('div', { className: 'bp-empty' }, ql ? '没有匹配的文件' : '这个工作区还没有文件，可以点「＋ 新建 md 文件」')
+              ? h('div', { className: 'bp-empty' }, ql ? '没有匹配的文件' : '这个工作区还没有文件，可以点「＋ 新建文件」')
               : null,
             rootFiles.map((e) => h('button', { key: 'f:' + e.path, className: 'bp-trow bp-tfile' + (picked === e.path ? ' on' : ''), style: { paddingLeft: 20 }, onClick: () => pickLocal(e.path), title: e.path },
               h('span', { className: 'bp-tw' }), h('span', { className: 'bp-ico' }, '📄'), h('span', { className: 'bp-nm' }, highlight(e.name, e.path))))),
@@ -1222,6 +1297,9 @@ export function FilePreviewModal({ React, modal, setModal }) {
     ...(d.blocks || []).map((b, i) => b.type === 'table'
       ? h('table', { key: i, className: 'mmd-xtable' }, h('tbody', null, (b.rows || []).map((row, ri) => h('tr', { key: ri }, (row || []).map((c, ci) => h('td', { key: ci }, String(c ?? '')))))))
       : h('p', { key: i, className: 'mmd-word-p' }, b.text)))
+  else if (kind === 'text') body = h('div', null,
+    d.truncated ? h('div', { className: 'mmd-file-text notice' }, '文本超过 200KB，已截断显示前 200KB（共 ' + (d.bytes ?? 0) + ' 字节）') : null,
+    h('pre', { className: 'mmd-file-text' }, String(d.text ?? '')))
   else body = h('div', { className: 'mmd-loading' }, '不支持预览的格式')
   const page = h('div', { className: 'mmd-docpage mmd-filepage', role: 'dialog', 'aria-modal': 'true' },
     h('div', { className: 'mmd-docpage-hdr' },
@@ -1230,7 +1308,8 @@ export function FilePreviewModal({ React, modal, setModal }) {
       h('button', { className: 'mmd-docpage-close', title: '关闭 (Esc)', onClick: () => setModal(null) }, '✕'),
     ),
     h('div', { className: 'mmd-docpage-body mmd-filebody' }, body),
-    h('div', { className: 'mmd-docpage-foot' }, h('span', { className: 'mmd-docpage-path' }, modal.path), h('span', null, FILE_KIND_LABEL[kind] || '')),
+    h('div', { className: 'mmd-docpage-foot' }, h('span', { className: 'mmd-docpage-path' }, modal.path),
+      h('span', null, kind === 'text' ? ('共 ' + String(d.text ?? '').length + ' 字') : (FILE_KIND_LABEL[kind] || ''))),
   )
   try { return typeof document !== 'undefined' && createPortal ? createPortal(page, document.body) : page } catch { return page }
 }

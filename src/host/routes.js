@@ -183,6 +183,13 @@ export function createHandler(ctx) {
           const abs = confine(ws.path, path)
           if (kind === 'excel') return sendJson(res, { ok: true, kind, ...(await excelPreview(abs)) })
           if (kind === 'word') return sendJson(res, { ok: true, kind, ...(await wordPreview(abs)) })
+          if (kind === 'text') {
+            const buf = await readFile(abs)
+            const LIMIT = 200 * 1024
+            const truncated = buf.length > LIMIT
+            const text = buf.subarray(0, LIMIT).toString('utf8')
+            return sendJson(res, { ok: true, kind, text, bytes: buf.length, truncated })
+          }
           return sendJson(res, { ok: false, error: 'unsupported preview kind: ' + kind })
         } catch (error) { return sendJson(res, { ok: false, error: String(error?.message ?? error) }) }
       }
@@ -227,7 +234,7 @@ export function createHandler(ctx) {
         const ws = getWorkspace(ctx, String(body.workspaceId ?? ''))
         if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
         try {
-          const out = await newDoc(ws, body.path, body.content)
+          const out = await newDoc(ws, body.path, body.content, body.kind)
           return sendJson(res, { ok: true, ...out, created: true })
         } catch (e) { return sendJson(res, { ok: false, error: String(e?.message ?? e) }, 400) }
       }

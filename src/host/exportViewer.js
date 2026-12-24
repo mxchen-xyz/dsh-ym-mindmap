@@ -125,6 +125,7 @@ const CORE = `
     else if (d.kind === 'pdf') body = '<iframe class=\"mmd-file-pdf\" src=\"' + esc(d.src) + '\"></iframe>'
     else if (d.kind === 'excel') body = (d.sheets || []).map(function (sh) { return '<div class=\"mmd-xls-tab\">' + esc(sh.name) + '</div><table class=\"mmd-xtable\">' + (sh.rows || []).map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>' }).join('') + '</tr>' }).join('') + '</table>' }).join('')
     else if (d.kind === 'word') body = (d.blocks || []).map(function (b) { return b.type === 'table' ? '<table class=\"mmd-xtable\">' + (b.rows || []).map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>' }).join('') + '</tr>' }).join('') + '</table>' : '<p class=\"mmd-word-p\">' + esc(b.text) + '</p>' }).join('')
+    else if (d.kind === 'text') body = (d.truncated ? '<div class=\"mmd-file-text notice\">文本超过 200KB，已截断显示前 200KB（共 ' + esc(d.bytes || 0) + ' 字节）</div>' : '') + '<pre class=\"mmd-file-text\">' + esc(d.text || '') + '</pre>'
     else body = '<div class=\"mmd-loading\">不支持预览</div>'
     showModal(body, path)
   }
@@ -143,7 +144,10 @@ const CORE = `
     var el = e.target.closest && e.target.closest('.md-node'); if (!el) return
     var node = nodesById[el.getAttribute('data-id')]; if (!node) return
     var k = kindOfNode(node)
-    if (k === 'doc') { showFile(node.docRef.path); return }
+    if (k === 'doc') {
+      if (node.docRef.kind === 'url') { if (/^https?:\\/\\//i.test(String(node.docRef.url || ''))) window.open(node.docRef.url, '_blank', 'noopener'); else showModal('<div class=\"mmd-loading\">只允许 http(s) 链接</div>', '链接'); return }
+      showFile(node.docRef.path); return
+    }
     if (k === 'map') { var ml = (P.mapLinks || {})[node.mapRef.mapId]; if (ml) location.href = ml; else showModal('<div class=\"mmd-loading\">子导图未导出</div>', node.text); return }
     if (k === 'sess') { var sl = (P.sessionLinks || {})[node.sessionRef.sessionId]; if (sl) location.href = sl; return }
   })

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-ym-mindmap · 草图：txt 文件节点 + 新建 Word / Excel / txt + Word/Excel 预览乱码修复</title>
+<style>
+:root{
+  --bg-base:#ffffff; --bg-1:#f7f8fa; --bg-2:#eef0f4; --overlay:#ffffff;
+  --border-1:#e6e8ee; --border-2:#d4d8e2; --brand:#3b6fe0;
+  --label-1:#1b1f27; --label-2:#6b7280;
+  --error:#e5484d; --ok:#22a06b; --warn:#d99a1f;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;background:var(--bg-1);color:var(--label-1);font-size:14px;padding:24px 28px 60px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--label-2);font-size:12.5px;margin-bottom:22px}
+.sec{margin:26px 0 8px;font-size:15px;font-weight:700}
+.sec small{font-weight:400;color:var(--label-2);font-size:12px;margin-left:6px}
+.note{font-size:12.5px;color:var(--label-2);margin:6px 0 12px;line-height:1.7;max-width:760px}
+.note b{color:var(--label-1)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+
+/* ---- 面板外壳（同真界面 .mmd-bindpanel 的视觉） ---- */
+.panel{width:400px;flex:none;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:4px;font-size:12.5px}
+.phdr{padding:6px 10px 4px;font-size:11.5px;font-weight:600;color:var(--label-2)}
+.ptabs{display:flex;gap:2px;padding:0 4px 4px}
+.ptab{border:none;background:transparent;color:var(--label-2);padding:5px 10px;border-radius:6px;font:inherit}
+.ptab.on{background:var(--bg-2);color:var(--label-1);font-weight:600}
+.zone{padding:0 2px}
+.pinput{width:100%;margin:0 0 4px;padding:6px 10px;border-radius:6px;border:1px solid var(--border-1);background:var(--bg-base);color:var(--label-1);font:inherit;outline:none}
+.ptoolbar{display:flex;gap:4px;padding:0 2px 4px}
+.ptbtn{border:1px solid var(--border-2);background:var(--bg-base);color:var(--label-1);padding:4px 8px;border-radius:6px;font:inherit;font-size:12px}
+.ptbtn.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.ptree{border:1px solid var(--border-1);border-radius:6px;background:var(--bg-base);max-height:230px;overflow:auto;padding:2px;margin-bottom:4px}
+.ptrow{display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:5px;white-space:nowrap}
+.ptrow.sel{background:var(--bg-2);font-weight:600}
+.ptw{width:14px;text-align:center;color:var(--label-2);font-size:10px;flex:none}
+.pico{width:16px;text-align:center;flex:none}
+.pcnt{margin-left:auto;color:var(--label-2);font-size:11px}
+.ptreefoot{font-size:11.5px;color:var(--label-2);padding:0 4px 4px}
+.pfoot{display:flex;justify-content:flex-end;gap:4px;padding:4px}
+.pbtn{border:none;background:transparent;color:var(--label-1);padding:5px 10px;border-radius:6px;font:inherit}
+.pbtn.primary{background:var(--brand);color:#fff}
+.pbtn.disabled{opacity:.4}
+.depth1{padding-left:22px} .depth2{padding-left:38px}
+
+/* ---- 类型选择 popover ---- */
+.typemenu{border:1px solid var(--border-2);border-radius:8px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px;width:240px;font-size:12.5px}
+.tm-h{font-size:11px;color:var(--label-2);padding:4px 8px 2px}
+.tm-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:default}
+.tm-row:hover{background:var(--bg-2)}
+.tm-row .ico{width:20px;text-align:center}
+.tm-row .t{flex:1}
+.tm-row .d{font-size:11px;color:var(--label-2)}
+.tm-row .ext{font-size:10.5px;color:var(--label-2);font-family:Consolas,monospace}
+
+/* ---- 节点卡片（画布上的 file 节点） ---- */
+.card{width:300px;border:1.5px solid #c9d6f5;border-radius:10px;background:#fff;padding:10px 12px;box-shadow:0 2px 8px rgba(60,90,160,.10);font-size:12px}
+.card .hdr{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
+.card .body{color:var(--label-2);font-size:11.5px;margin:4px 0 6px;line-height:1.5}
+.card .tagrow{display:flex;gap:6px}
+.badge{font-size:10.5px;padding:1px 6px;border-radius:999px;border:1px solid var(--border-2);color:var(--label-2)}
+.badge.local{background:var(--bg-2)}
+.badge.txt{background:#eef6ff;border-color:#b9d3f8;color:#2f6bd0}
+
+/* ---- txt 预览弹窗 ---- */
+.modal{width:620px;border:1px solid var(--border-2);border-radius:12px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.22);overflow:hidden}
+.mhdr{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border-1)}
+.mhdr .title{font-weight:600;font-size:14px}
+.mhdr .sp{flex:1}
+.mhdr button{border:1px solid var(--border-2);border-radius:8px;padding:3px 10px;font-size:12px;background:transparent}
+.mbody{padding:14px 18px;max-height:340px;overflow:auto;font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;line-height:1.65;white-space:pre-wrap;color:#2a2f3a;background:#fbfcfe}
+.mfoot{padding:8px 16px;border-top:1px solid var(--border-1);font-size:11.5px;color:var(--label-2);display:flex;gap:10px}
+.ok{color:var(--ok)} .err{color:var(--error)}
+
+/* ---- 乱码对比（before / after） ---- */
+.mo{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.mobile{width:430px;border:1px solid var(--border-2);border-radius:10px;background:#fff;overflow:hidden}
+.mo-h{padding:6px 12px;font-size:11.5px;font-weight:700;border-bottom:1px solid var(--border-1)}
+.mo-h.bad{background:#fff3f2;color:#c0392b}
+.mo-h.good{background:#eafaf1;color:#1e7d4e}
+.mo-body{padding:10px 12px;font-size:12px;line-height:1.7;font-family:Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;color:#2a2f3a}
+.mo-body .g{color:#9aa3b2}
+.mo-f{padding:6px 12px;border-top:1px solid var(--border-1);font-size:11px;color:var(--label-2)}
+.mo-f code{font-size:11px}
+
+/* ---- 小流程 ---- */
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;margin:8px 0}
+.step{border:1px solid var(--border-2);background:#fff;border-radius:8px;padding:6px 10px}
+.step.act{border-color:var(--brand);color:var(--brand);font-weight:600}
+.arrow{color:var(--label-2)}
+table{border-collapse:collapse;font-size:12.5px;background:#fff;border:1px solid var(--border-1)}
+td,th{border-bottom:1px solid var(--border-1);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--bg-2)}
+code{background:var(--bg-2);border-radius:4px;padding:0 4px;font-size:12px}
+
+/* ---- 预览方案对比（自己弹窗 vs DSH 浮窗） ---- */
+.pv{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.pvcol{width:560px;border:1px solid var(--border-2);border-radius:10px;background:#fff;overflow:hidden}
+.pv-h{padding:8px 12px;font-size:13px;font-weight:700;border-bottom:1px solid var(--border-1);display:flex;align-items:center;gap:8px}
+.pv-h .tag{font-size:10.5px;font-weight:600;border-radius:999px;padding:1px 8px;border:1px solid var(--border-2);color:var(--label-2)}
+.pv-h .rec{background:#eafaf1;border-color:#a8dfc2;color:#1e7d4e}
+.pv-b{padding:12px}
+.pv-f{padding:8px 12px;border-top:1px solid var(--border-1);font-size:11.5px;color:var(--label-2);line-height:1.7}
+.owntbl{width:100%;border-collapse:collapse;font-size:11px;margin:4px 0}
+.owntbl td{border:1px solid var(--border-1);padding:2px 6px;white-space:nowrap}
+.owntbl tr:first-child td{background:#f3f5f9;font-weight:600}
+.floatwin{border:1px solid #b9c6dd;border-radius:10px;background:#fff;box-shadow:0 10px 28px rgba(0,0,0,.18);overflow:hidden}
+.float-h{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:11.5px;border-bottom:1px solid var(--border-1);background:#f7f9fd}
+.float-h .dot{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
+.float-h .t{font-weight:600}
+.float-h .sp{flex:1}
+.float-h .mins{font-size:10.5px;color:var(--label-2)}
+.fs-tabs{display:flex;gap:2px;padding:6px 8px 0;font-size:10.5px}
+.fs-tabs span{border:1px solid var(--border-2);border-bottom:none;padding:2px 8px;border-radius:4px 4px 0 0}
+.fs-tabs span.on{background:#eaf2ff;font-weight:600}
+.fs-formula{font-family:Consolas,monospace;font-size:11px;color:#555;border:1px solid var(--border-1);border-radius:4px;margin:4px 8px;padding:2px 6px}
+.fs-grid{font-size:11px;margin:0 8px 8px}
+.fs-grid table{border-collapse:collapse;width:100%}
+.fs-grid td{border:1px solid #dfe4ee;padding:2px 6px}
+.fs-grid tr:first-child td{background:#eef3fb;font-weight:600}
+.fs-grid .sel{outline:2px solid #3b6fe0;outline-offset:-2px;background:#e8f0ff}
+.pvnote{font-size:11.5px;color:var(--label-2);padding:0 12px 10px;line-height:1.6}
+.dec{border:1px dashed #b9c6dd;border-radius:8px;padding:10px 12px;margin-top:14px;background:#fbfdff;font-size:12.5px;max-width:1180px;line-height:1.8}
+.dec .opt{display:block}
+</style>
+</head>
+<body>
+
+<h1>草图 · txt 文件节点 + 新建 Word / Excel / txt + 预览乱码修复 + 预览方案对比</h1>
+<div class="sub">静态 HTML 草图，不是真界面。对应 <code>src/shared/filekinds.js</code> · <code>src/host/docs.js</code> · <code>MindMapView.jsx</code> 的 BindDocPanel / FilePreviewModal。</div>
+
+<!-- ========== 1. txt 文件节点 ========== -->
+<div class="sec">1 · txt 文件节点<small>现在 <code>fileKindOf('a.txt')</code> 返回 <code>''</code> → 被当成 md 去 openDoc → 「only .md / .markdown allowed」报错</small></div>
+<div class="note">
+  <b>改法</b>：<code>fileKindOf</code> 加一个 <code>text</code> kind（<code>.txt</code>）→ 图标 📃、徽标「TXT · 本地」；点击节点 → <b>FilePreviewModal</b> 文本预览（等宽字体、只读、可滚动）。
+  <br>跟 Excel / Word 一样走 <code>GET /file-preview</code>：服务端读文本（上限 ~200KB，截断提示）。
+</div>
+<div class="row">
+  <div class="card">
+    <div class="hdr"><span>📃</span><span>会议记录.txt</span></div>
+    <div class="body">TXT · 点击预览</div>
+    <div class="tagrow"><span class="badge local">TXT · 本地</span></div>
+  </div>
+  <div class="modal">
+    <div class="mhdr">
+      <div class="title">会议记录.txt</div><span class="sp"></span>
+      <button>✕</button>
+    </div>
+    <div class="mbody">2026-12-24 周会
+1. 布局检测误报已修（只比同侧兄弟）
+2. 挂文件面板目录树已上线
+3. 下一步：新建文件支持 word / excel / txt
+
+——
+待办：给 txt 加预览；文档里补一条说明。</div>
+    <div class="mfoot"><span>notes/会议记录.txt</span><span>共 52 字</span></div>
+  </div>
+</div>
+
+<!-- ========== 2. 新建文件 ========== -->
+<div class="sec">2 · 新建文件：从「只有 md」→ md / Word / Excel / txt<small>按钮从「＋ 新建 md 文件」→「＋ 新建文件」</small></div>
+<div class="note">
+  点「<b>＋ 新建文件</b>」→ 弹一个<b>类型选择</b>（4 行：Markdown / Word / Excel / 文本 txt）。选完在树上方出输入行（和现在一样）。
+  <br>输入 <code>notes/周报</code>（<b>可不写后缀</b>）→ 按选中的类型自动补后缀：
+  <code>.md</code> / <code>.docx</code> / <code>.xlsx</code> / <code>.txt</code>。写了别的后缀 → 报错（如「选了 Word，但路径是 .md」之类）。
+</div>
+<div class="row">
+  <div class="panel">
+    <div class="phdr">挂文件</div>
+    <div class="ptabs"><span class="ptab on">本地文件</span><span class="ptab">在线 URL</span></div>
+    <div class="zone">
+      <input class="pinput" placeholder="搜索当前工作区的文件…">
+      <div class="ptoolbar">
+        <button class="ptbtn on">＋ 新建文件 ▾</button>
+        <button class="ptbtn">＋ 新建文件夹</button>
+      </div>
+
+      <!-- 类型选择 popover -->
+      <div class="typemenu">
+        <div class="tm-h">新建哪种文件？</div>
+        <div class="tm-row" style="background:#eef4ff"><span class="ico">📄</span><span class="t">Markdown 文档 <span class="d">· 默认，弹编辑页</span></span><span class="ext">.md</span></div>
+        <div class="tm-row"><span class="ico">📝</span><span class="t">Word 文档 <span class="d">· 建空文档</span></span><span class="ext">.docx</span></div>
+        <div class="tm-row"><span class="ico">📊</span><span class="t">Excel 表格 <span class="d">· 建空工作簿</span></span><span class="ext">.xlsx</span></div>
+        <div class="tm-row"><span class="ico">📃</span><span class="t">纯文本 txt</span><span class="ext">.txt</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note" style="max-width:420px">
+    <p><b>为什么 Word / Excel 需要「模板」</b>：md / txt 是纯文本，写个空文件就行；<b>.docx / .xlsx 是 zip 包</b>，0 字节的文件打不开（openpyxl / python-docx 读会报）。</p>
+    <p>所以新建 Word / Excel 时，<b>用本机 Python 的 python-docx / openpyxl 生成一个最小空文档</b>（Word：空段落 + 一行「新建文档」？→ 建议就空文档；Excel：一个 Sheet「Sheet1」）。本机已经装了这两个库（officePreview 本来就在用）。</p>
+    <p>如果 Python 不可用 → 退回：只建一个 0 字节的 .docx 会给预览报错。建议：<b>直接提示「本机 Python 不可用，暂时建不了 Word/Excel」</b>，不要静默写坏文件。</p>
+  </div>
+</div>
+
+<!-- ========== 3. 选中类型后的输入行 ========== -->
+<div class="sec">3 · 选了「Excel 表格」之后 · 输入行 + 成功后</div>
+<div class="note">
+  输入行标题带类型：<code>新建 Excel 表格 · 相对路径（如 notes/周报）</code>；提示「会自动补 .xlsx」。<br>
+  创建成功后：重新拉树 → 新文件自动选中（缩略图：「Excel · 点击预览」）→ 点「保存并挂到节点」。
+  <br>Word / Excel 建好后 <b>不能像 md 那样在弹窗里编辑源码</b>——只能预览（跟现在挂载的 excel/word 一样）。
+</div>
+<div class="row">
+  <div class="panel">
+    <div class="phdr">挂文件</div>
+    <div class="ptabs"><span class="ptab on">本地文件</span><span class="ptab">在线 URL</span></div>
+    <div class="zone">
+      <input class="pinput" placeholder="搜索当前工作区的文件…">
+      <div class="ptoolbar">
+        <button class="ptbtn on">＋ 新建文件 ▾</button>
+        <button class="ptbtn">＋ 新建文件夹</button>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;padding:0 2px">
+        <span class="badge" style="flex:none">📊 Excel</span>
+        <input class="pinput" style="margin:0;flex:1" value="notes/周报" placeholder="相对路径，如 notes/周报">
+        <button class="pbtn primary" style="font-size:12px">创建并挂上</button>
+      </div>
+      <div style="font-size:11px;color:var(--label-2);padding:2px 4px">📁 会自动建 notes/ ｜ 后缀省略 → 自动补 <b>.xlsx</b> ｜ 已存在会报错、不覆盖</div>
+      <div class="ptree" style="margin-top:4px">
+        <div class="ptrow"><span class="ptw">▾</span><span class="pico">📁</span>notes<span class="pcnt">2</span></div>
+        <div class="ptrow depth1"><span class="pico">📃</span>会议记录.txt</div>
+        <div class="ptrow depth1 sel" style="background:#e6f6ec"><span class="pico">📊</span>周报.xlsx <span style="font-size:10px;color:var(--ok)">新建</span></div>
+        <div class="ptrow depth1"><span class="pico">📝</span>方案.docx</div>
+      </div>
+      <div class="ptreefoot">共 4 个文件 · 2 个文件夹</div>
+    </div>
+    <div class="pfoot"><button class="pbtn">取消</button><button class="pbtn primary">保存并挂到节点</button></div>
+  </div>
+
+  <div class="note" style="max-width:420px">
+    <b>各类类型建完的样子：</b>
+    <table style="margin-top:6px">
+      <tr><th>类型</th><th>后缀</th><th>新建内容</th><th>建完</th></tr>
+      <tr><td>📄 Markdown</td><td>.md</td><td>预填一行 <code># 标题</code></td><td>弹编辑页（同现在）</td></tr>
+      <tr><td>📝 Word</td><td>.docx</td><td>python-docx 空文档</td><td>点开是 Word 预览</td></tr>
+      <tr><td>📊 Excel</td><td>.xlsx</td><td>openpyxl 空工作簿（1 个 Sheet）</td><td>点开是表格预览</td></tr>
+      <tr><td>📃 文本</td><td>.txt</td><td>0 字节（或一行空）</td><td>点开是文本预览</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ========== 4. Word / Excel 预览乱码 ========== -->
+<div class="sec">4 · 顺带修：Word / Excel 预览乱码<small>排查结果：不是解析的问题，是 <b>Python 的 stdout 编码</b>（Windows 默认 gbk）<b>　— ✅ 已选 B 浮窗 → 这一节不做（浮窗不走这套 Python）</b></small></div>
+<div class="note">
+  <b>复现</b>：<code>excelPreview('docs/示例文件/示例-表格.xlsx')</code> → <code>{"name":"ʾ������", "rows":[["����", …]]}</code>，中文全烂。
+  原因：Windows 下 <code>sys.stdout.encoding</code> 是 <b>gbk</b>；Python 脚本 <code>print(json.dumps(..., ensure_ascii=False))</code> 把 GBK 字节写到 stdout，
+  Node 的 <code>spawnSync(..., { encoding:'utf8' })</code> 按 UTF-8 解码 → 乱码。Word 一样（<code>wordPreview</code> 同样烂）。
+  <br>（<code>ensure_ascii=False</code> 是罪魁：它让中文以非 ASCII 字节出面。）
+</div>
+
+<div class="mo">
+  <div class="mobile">
+    <div class="mo-h bad">✗ 现在（乱码）</div>
+    <div class="mo-body">表格「ʾ������」· 4 列
+["����","���۶�","����","��ע"]
+["Q1","120000","32000","���ֲ���"]
+["Q2","150000","41000","���� 25%"]</div>
+    <div class="mo-f">sys.stdout.encoding = <b>gbk</b> → 字节是 GBK → Node 按 utf8 读 → 乱码</div>
+  </div>
+  <div class="mobile">
+    <div class="mo-h good">✓ 修完（正常中文）</div>
+    <div class="mo-body">表格「示例数据」· 4 列
+["季度","销售额","利润","备注"]
+["Q1","120000","32000","开局不错"]
+["Q2","150000","41000","增长 25%"]</div>
+    <div class="mo-f">PYTHONIOENCODING=utf-8 + 脚本里 <code>sys.stdout.reconfigure(encoding='utf-8')</code></div>
+  </div>
+</div>
+<div class="note">（上面「修完」的中文是 <code>docs/示例文件/示例-表格.xlsx</code> 的真内容：Sheet「示例数据」的 4 列 季度 / 销售额 / 利润 / 备注。Word 示例文档同理：读出来是「文件预览示例（Word）」等。）</div>
+
+<div class="note" style="margin-top:10px">
+  <b>修法</b>（只改 <code>src/host/officePreview.js</code>）：
+  <br>① <code>runPy</code> 的 <code>spawnSync</code> 加 <code>env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }</code> →
+  Python 的 stdout/stderr 都改 UTF-8（改一次覆盖两个脚本，stdout 和 stderr 都修好）。
+  <br>② 两个 Python 脚本开头也加一句兜底：<code>sys.stdout.reconfigure(encoding='utf-8')</code>（旧版 Python 没有 reconfigure → 用 <code>try/except</code> 包住）。
+  <br>③ 顺带：<code>JSON.parse</code> 之前 <code>stdout</code> 已是字符串，无需改；stderr 的中文报错也同样变正常。
+  <br>不改前端（FilePreviewModal 的 render 没变，只是数据从乱码变对了）；不改 docx/xlsx 解析逻辑。
+</div>
+
+<!-- ========== 5. 文件丢失提示条 ========== -->
+<div class="sec">5 · 「文件丢失 → ＋ 新建此文件」也跟着类型走</div>
+<div class="note">丢失的如果是 <code>notes/周报.xlsx</code> → 提示条的「＋ 新建此文件」按<b>那个路径的后缀</b>建（该 .xlsx 就建 Excel 空表，.txt 就建文本）——不用再选类型。</div>
+<div style="display:inline-flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--border-2);border-radius:8px;padding:8px 12px;font-size:12.5px">
+  ⚠️ 文件丢失：<b>notes/周报.xlsx</b>，是否解除绑定？
+  <button class="pbtn primary" style="font-size:12px">＋ 新建此文件</button>
+  <button class="pbtn">解除绑定</button><button class="pbtn">取消</button>
+</div>
+
+<!-- ========== 6. 预览方案对比 ========== -->
+<div class="sec">6 · 预览用哪一种？—— A 自己弹窗（现在的 FilePreviewModal）vs B DSH 文档浮窗<small>两条路都列出来，你拍板</small></div>
+<div class="note">
+  现在 Word / Excel 是 <b>自己画的 modal</b>（`mmd-xtable` 简易表格 / 段落），不好看。DSH 自带一个 <code>documentpreview</code>（Excel 用 FortuneSheet、Word 转 PDF），
+  它<b>也能以浮窗打开</b>：<code>sidebarRight.openResource('dsh-resource://file/session/&lt;sessionId&gt;/&lt;path&gt;', { destination:'float' })</code>。
+  下面两张是两条路的示意，<b>你选一种</b>（或「浮窗优先 + 自己弹窗兜底」）。
+</div>
+
+<div class="pv">
+  <!-- A：自己弹窗 -->
+  <div class="pvcol">
+    <div class="pv-h"><span class="tag">A</span> 自己弹窗 · 现在的 FilePreviewModal <span style="font-size:11px;color:var(--label-2);font-weight:400">（改动小，但样式简陋）</span></div>
+    <div class="pv-b">
+      <div class="modal" style="width:100%;box-shadow:none;border:1px solid var(--border-1)">
+        <div class="mhdr"><div class="title">示例-表格.xlsx</div><span class="sp"></span><button>✕</button></div>
+        <div style="padding:10px 14px;max-height:190px;overflow:auto">
+          <table class="owntbl">
+            <tr><td>季度</td><td>销售额</td><td>利润</td><td>备注</td></tr>
+            <tr><td>Q1</td><td>120000</td><td>32000</td><td>开局不错</td></tr>
+            <tr><td>Q2</td><td>150000</td><td>41000</td><td>增长 25%</td></tr>
+            <tr><td>Q3</td><td>132000</td><td>35000</td><td>小幅回落</td></tr>
+          </table>
+        </div>
+        <div class="mfoot"><span>docs/示例文件/示例-表格.xlsx</span><span>Excel</span></div>
+      </div>
+    </div>
+    <div class="pv-f">
+      <b>优点</b>：在自己插件里，样式可控（跟 DocModal 一致）、不用跳侧栏、不依赖 DSH 的 documentpreview 是否启用。<br>
+      <b>缺点</b>：就是现在这个朴素的表格/段落 —— 没有工作表标签、公式栏、单元格选中、冻结标题、缩放、缺失字体提示。<br>
+      <b>做的量</b>：修「乱码」（第 4 节）+ txt 分支。改动最小。
+    </div>
+  </div>
+
+  <!-- B：DSH 浮窗 -->
+  <div class="pvcol">
+    <div class="pv-h"><span class="tag">B</span> DSH 文档浮窗 · <code style="font-size:11px">openResource(…, {destination:'float'})</code> <span class="tag rec">推荐</span></div>
+    <div class="pv-b">
+      <div class="floatwin">
+        <div class="float-h"><span class="dot"></span><span class="t">示例-表格.xlsx</span><span class="sp"></span><span class="mins">⤢ ⤶ ✕</span></div>
+        <div class="fs-tabs"><span class="on">示例数据</span><span>第二张表</span></div>
+        <div class="fs-formula">fx　=SUM(B2:B5)</div>
+        <div class="fs-grid"><table>
+          <tr><td></td><td>A</td><td>B</td><td>C</td><td>D</td></tr>
+          <tr><td>1</td><td>季度</td><td>销售额</td><td>利润</td><td>备注</td></tr>
+          <tr><td>2</td><td class="sel">Q1</td><td class="sel">120000</td><td class="sel">32000</td><td class="sel">开局不错</td></tr>
+          <tr><td>3</td><td>Q2</td><td>150000</td><td>41000</td><td>增长 25%</td></tr>
+        </table></div>
+      </div>
+      <div class="pvnote">（浮窗由 DSH 自己的 documentpreview 渲染：FortuneSheet 表格 · 工作表标签 · 公式栏 · 单元格选中/复制 · 冻结标题；Word 走 LibreOffice→PDF，带缩放/文本选择）</div>
+    </div>
+    <div class="pv-f">
+      <b>优点</b>：DSH 自家完整预览，好看得多；不用自己解析 docx/xlsx（那套 python 解析 + 乱码就都不用修）；还能复用 DSH 的缓存与缺失字体提示。<br>
+      <b>缺点</b>：窗口是 DSH 的浮窗（样式不是我们的 modal），不完全在插件视觉内；依赖 documentpreview/office-kit 可用。<br>
+      <b>做的量</b>：点击 Word/Excel/txt 节点 → <code>sidebarRight.openResource(fileAddr, {destination:'float'})</code>；txt 也能走它（文本预览）。
+    </div>
+  </div>
+</div>
+
+<div class="sec" style="font-size:14px">6.1 · 窗口大小（已定：跟 md 文档弹窗差不多大）</div>
+<div class="note">
+  DSH 浮窗<b>默认只有 380 × 300</b>（dockkit 写死：<code>FLOAT_DEFAULT_SIZE = {width:380, height:300}</code>，最小 220×140，起点 (160,120)，级联 +24px）。
+  <b>我们自己调大</b>：开完浮窗后拿到 tab → <code>sidebarRight.float(tab.id, rect)</code>，跟现在会话浮窗同一招。
+  <br>目标尺寸 = <b>md 文档弹窗（<code>.mmd-docpage</code>）的 860 × 640</b>：<code>width: 860, height: 640</code>，并受视口限制 <code>≤ 92vw / 88vh</code>，居中。
+</div>
+<table style="max-width:900px">
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>md 文档弹窗 <code>.mmd-docpage</code></td><td><code>width:860px; height:640px; max-width:92vw; max-height:88vh</code>，居中</td></tr>
+  <tr><td>DSH 浮窗默认</td><td>380 × 300（不够看）→ 开完立刻用 <code>float(tab.id, rect)</code> 改</td></tr>
+  <tr><td>我们调的矩形</td><td><code>w = min(860, round(vw*0.92))</code>，<code>h = min(640, round(vh*0.88))</code>；<code>x=(vw-w)/2, y=(vh-h)/2</code></td></tr>
+</table>
+
+<div class="dec">
+  <b>✅ 已定：B · DSH 文档浮窗</b>（用户 2026-12-24 选）
+  <span class="opt">点 Word / Excel / txt 节点 → <code>sidebarRight.openResource(fileAddr, { destination:'float' })</code> → 再 <code>float(tab.id, rect)</code> 放大到 860×640（同 md 弹窗）</span>
+  <span class="opt">自己弹窗（FilePreviewModal）<b>留着做兜底</b>：<code>openResource</code> 抛错/不可用时用</span>
+  <span style="color:var(--label-2);font-size:11.5px">（选 B → 第 4 节「乱码修复」不做——浮窗里不走那套 python 解析）</span>
+</div>
+
+<!-- ========== 7. 改动清单 ========== -->
+<div class="sec">7 · 要实现的话动哪些地方</div>
+<table>
+  <tr><th>位置</th><th>改什么</th></tr>
+  <tr><td><code>src/host/officePreview.js</code></td><td><b>乱码修复（已选 B → 不做）</b>：<code>runPy</code> 的 <code>spawnSync</code> 加 <code>env: {…, PYTHONIOENCODING:'utf-8'}</code>；两个 Python 脚本开头 <code>sys.stdout.reconfigure(encoding='utf-8')</code> 兜底（try/except）</td></tr>
+  <tr><td><code>src/shared/filekinds.js</code></td><td>加 <code>TEXT_EXT = /\.txt$/i</code> → <code>fileKindOf</code> 返回 <code>'text'</code>；<code>FILE_KIND_LABEL.text='文本'</code>、<code>FILE_KIND_ICON.text='📃'</code></td></tr>
+  <tr><td><code>src/host/docs.js</code></td><td><code>isListableFile</code> 的扩展名集合加 <code>txt</code>（现在它不在 → 树里看不到 .txt）；<code>newDoc</code> 放开：只认扩展名白名单 <code>.md/.markdown/.docx/.xlsx/.txt</code>；<b>按后缀走不同写法</b>：md/txt 写文本，docx/xlsx 调 Python 生成模板（新 <code>newBlankOffice()</code>）</td></tr>
+  <tr><td><code>src/host/routes.js</code></td><td><code>GET /file-preview</code> 加 <code>text</code> 分支：读文件（<code>readFile(abs,'utf8')</code>，截到 200KB）/ 返回 <code>{ok,kind:'text',text,bytes}</code>；<code>POST /docraw/new</code> 按后缀分派</td></tr>
+  <tr><td><code>src/client/components/MindMapView.jsx</code></td><td>BindDocPanel：按钮 →「＋ 新建文件」+ 4 种类型 popover；建完按 <code>fileKindOf</code> 走；FilePreviewModal 加 <code>kind==='text'</code> 分支（<code>&lt;pre&gt;</code>）</td></tr>
+  <tr><td>（若选 B / ③）<code>MindMapView.jsx</code></td><td>点 Word / Excel / txt 节点 → <code>sidebarRight.openResource(`dsh-resource://file/session/${sessionId}/${path}`, { destination:'float' })</code>。需要当前 sessionId（MindMapView 已有 <code>sessionId</code> prop）；try/catch → 兜底自家 modal。<b>自己弹窗留着</b>。</td></tr>
+  <tr><td><code>tests/</code></td><td>filekinds：<code>fileKindOf('a.txt')==='text'</code>；newDoc 各后缀；txt 预览；<b>officePreview：读示例 xlsx/docx 断言含正常中文</b>（防乱码回归）</td></tr>
+</table>
+
+<div class="note" style="margin-top:14px">图例：📄 md · 📝 Word · 📊 Excel · 📃 txt　｜　这是草图，尚未改代码。</div>
+</body>
+</html>

@@ -54,13 +54,15 @@ export function nodeHtml(node, ctx = {}) {
     const info = ctx.docInfo ?? docInfo(d)
     const fk = isLocal ? fileKindOf(d.path) : ''
     const isMedia = isLocal && fk && fk !== 'md'
+    // 草图 §1：txt 节点的徽标/预览文案写「TXT」（FILE_KIND_LABEL.text 仍是「文本」）
+    const kindText = fk === 'text' ? 'TXT' : (FILE_KIND_LABEL[fk] || '文件')
     const preview = isMedia
-      ? (`${FILE_KIND_LABEL[fk] || '文件'} · 点击预览`)
+      ? (`${kindText} · 点击预览`)
       : isLocal
         ? String(info.preview || '').split('\n').filter((l) => l.trim() && !l.startsWith('#')).slice(0, 2).join(' ')
         : String(d.url || '').replace(/^https?:\/\//, '').slice(0, 42)
     const docIcon = isLocal ? (isMedia ? (FILE_KIND_ICON[fk] || '📄') : '📄') : '🔗'
-    const badge = isLocal ? `${isMedia ? (FILE_KIND_LABEL[fk] || '文件') : 'MD'} · 本地` : '↗ 在线'
+    const badge = isLocal ? `${isMedia ? kindText : 'MD'} · 本地` : '↗ 在线'
     return `<div class="hit" data-mmd-node="${esc(node.id)}">`
       + `<div class="hdr"><span>${docIcon}</span><span class="fn">${esc(info.title)}</span></div>`
       + `<div class="body">${esc(preview)}</div>`

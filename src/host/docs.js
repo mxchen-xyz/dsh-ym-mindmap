@@ -1,10 +1,11 @@
 /**
  * dsh-ym-mindmap — 本地文档（docraw 读/写、thumb 缩略、list 列表）。
  */
-import { readFile, writeFile, readdir, stat, mkdir, access } from 'node:fs/promises'
+import { readFile, writeFile, readdir, stat, mkdir, access, unlink } from 'node:fs/promises'
 import { join, relative, dirname, basename } from 'node:path'
 import { confine, isDocPath } from './confine.js'
 import { MAX_SAVE_BYTES, PREVIEW_LINES, DOC_EXT } from '../shared/constants.js'
+import { newBlankOffice } from './officePreview.js'
 
 /** 缩略信息：标题（第一行 heading 或文件名）+ 正文前 N 行。 */
 export function makeThumb(text, path) {
@@ -46,7 +47,7 @@ export async function docThumb(workspace, path) {
 }
 
 const SKIP_DIRS = new Set(['node_modules', '.git', '.dsh', '.workflow-lite', 'dist', 'lib'])
-const isListableFile = (name) => DOC_EXT.test(name) || /\.xmind$/i.test(name) || /\.(png|jpe?g|gif|webp|bmp|svg|xlsx|xls|csv|pdf|docx)$/i.test(name)
+const isListableFile = (name) => DOC_EXT.test(name) || /\.xmind$/i.test(name) || /\.(png|jpe?g|gif|webp|bmp|svg|xlsx|xls|csv|pdf|docx|txt)$/i.test(name)
 
 /**
  * 列工作区文件（一维 entries，兼容旧调用）。
@@ -95,15 +96,43 @@ export async function listTree(workspace, dir = '') {
   return { entries: out.entries.slice(0, 300), dirs: top.children }
 }
 
+/** 新建文件允许的后缀（白名单）。 */
+const NEW_DOC_EXT = /\.(md|markdown|docx|xlsx|txt)$/i
+/** 类型 → 后缀（前端「新建文件」选中的类型）。 */
+const KIND_EXT = { md: '.md', word: '.docx', excel: '.xlsx', text: '.txt' }
+const KIND_LABEL = { md: 'Markdown', word: 'Word', excel: 'Excel', text: '文本' }
+/** 后缀 → 类型。 */
+function kindOfExt(rel) {
+  const e = String(rel).toLowerCase().split('.').pop()
+  if (e === 'md' || e === 'markdown') return 'md'
+  if (e === 'docx') return 'word'
+  if (e === 'xlsx') return 'excel'
+  if (e === 'txt') return 'text'
+  return ''
+}
+
 /** 把用户给的相对路径规整为『相对工作区根』的无斜杠开头路径（只允许 workspace 内）。 */
-function normNewPath(workspace, raw) {
+function normNewPath(workspace, raw, kind) {
   let p = String(raw ?? '').trim().replace(/\\/g, '/')
   if (!p) throw new Error('path required')
   if (p.endsWith('/')) throw new Error('path is a folder, not a file')
   const base = p.split('/').pop()
-  // 有后缀但不是 .md/.markdown → 拒绝（不能「自动补 .md」成 bad.exe.md）
-  if (base.includes('.') && !/\.(md|markdown)$/i.test(p)) throw new Error('只允许 .md / .markdown 文件')
-  if (!/\.(md|markdown)$/i.test(p)) p += '.md'
+  const hasExt = base.includes('.')
+  if (kind) {
+    const want = KIND_EXT[kind]
+    if (!want) throw new Error('未知的新建类型：' + kind)
+    if (hasExt) {
+      // 写了后缀：必须和选中的类型一致，否则报错（如「选了 Word，但路径是 .md」）
+      if (!new RegExp(want.replace('.', '\\.') + '$', 'i').test(p)) {
+        const cur = p.split('.').pop()
+        throw new Error('选了 ' + KIND_LABEL[kind] + '，但路径是 .' + cur)
+      }
+    } else p += want
+  } else {
+    // 不给 kind（旧调用）：按后缀判断；没后缀默认 .md
+    if (hasExt && !NEW_DOC_EXT.test(p)) throw new Error('只允许 .md / .docx / .xlsx / .txt 文件')
+    if (!hasExt) p += '.md'
+  }
   const abs = confine(workspace.path, p)
   const rel = relative(workspace.path, abs).split('\\').join('/')
   if (!rel || rel.startsWith('..')) throw new Error('path is outside the workspace')
@@ -111,17 +140,30 @@ function normNewPath(workspace, raw) {
 }
 
 /**
- * 新建一个本地 .md 文件（草稿「新建 md 文件」/「新建此文件」）。
+ * 新建一个本地文件（「＋ 新建文件」/「新建此文件」）。
  *  - 父目录不存在 → mkdir -p 自动建
- *  - 后缀省略 → 自动补 .md
- *  - 已存在 → 抛错，不覆盖（writeFile flag 'wx'）
- *  - content 缺省 → 按文件名预填一行标题 `# <name>`
+ *  - 后缀省略 → 自动补（kind 给定按 kind 的，否则 .md）
+ *  - 已存在 → 抛错，不覆盖
+ *  - 按后缀分派：md 预填 `# <name>`；txt 一行空文本；docx/xlsx → newBlankOffice（Python 生成）
  * @returns {Promise<{path:string, created:boolean}>} path 为相对 workspace 的 posix 路径
  */
-export async function newDoc(workspace, path, content) {
-  const { abs, rel } = normNewPath(workspace, path)
+export async function newDoc(workspace, path, content, kind) {
+  const { abs, rel } = normNewPath(workspace, path, kind)
+  const k = kindOfExt(rel) || 'md'
+  if (k === 'word' || k === 'excel') {
+    // 二进制 Office 文件：交给 Python（python-docx / openpyxl）生成最小空文档
+    await mkdir(dirname(abs), { recursive: true })
+    let exists = true
+    try { await access(abs) } catch { exists = false }
+    if (exists) throw new Error('文件已存在：' + rel)
+    try { newBlankOffice(abs, '.' + rel.split('.').pop()) } catch (e) {
+      try { await unlink(abs) } catch { /* ignore */ }
+      throw e
+    }
+    return { path: rel, created: true }
+  }
   const text = content === undefined || content === null
-    ? `# ${basename(rel).replace(DOC_EXT, '')}\n`
+    ? (k === 'text' ? '\n' : `# ${basename(rel).replace(DOC_EXT, '')}\n`)
     : String(content)
   if (Buffer.byteLength(text, 'utf8') > MAX_SAVE_BYTES) throw new Error('content exceeds MAX_SAVE_BYTES')
   await mkdir(dirname(abs), { recursive: true })

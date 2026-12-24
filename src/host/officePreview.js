@@ -59,3 +59,45 @@ function runPy(script, file) {
 
 export function excelPreview(absPath) { return runPy(EXCEL_PY, absPath) }
 export function wordPreview(absPath) { return runPy(WORD_PY, absPath) }
+
+// ── 新建空白 Word / Excel（python-docx / openpyxl 生成最小可用文件）──────────
+const NEW_BLANK_WORD_PY = `
+import sys
+import docx
+d = docx.Document()
+d.add_paragraph('新建文档')
+d.save(sys.argv[1])
+print('ok')
+`
+const NEW_BLANK_XLSX_PY = `
+import sys
+import openpyxl
+wb = openpyxl.Workbook()
+ws = wb.active
+ws.title = 'Sheet1'
+ws['A1'] = '新建表格'
+wb.save(sys.argv[1])
+print('ok')
+`
+
+/** 本机 Python 是否可用（有 openpyxl + docx）。不可用返回 false。 */
+export function pythonAvailable() {
+  const c = pythonCommand()
+  try {
+    const r = spawnSync(c, ['-c', 'import openpyxl, docx'], { timeout: 10000 })
+    return r.status === 0
+  } catch { return false }
+}
+
+/**
+ * 按扩展名生成最小空白 Office 文件：.docx → python-docx（一个段落「新建文档」）；
+ * .xlsx → openpyxl（1 个 Sheet「Sheet1」带占位文字）。失败抛错（含「本机 Python 不可用」）。
+ */
+export function newBlankOffice(absPath, ext) {
+  const e = String(ext || '').toLowerCase()
+  const script = e === '.docx' ? NEW_BLANK_WORD_PY : e === '.xlsx' ? NEW_BLANK_XLSX_PY : null
+  if (!script) throw new Error('不支持的 Office 后缀：' + ext)
+  if (!pythonAvailable()) throw new Error('本机 Python 不可用，暂时建不了 Word/Excel')
+  const r = spawnSync(pythonCommand(), ['-c', script, absPath], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30000 })
+  if (r.status !== 0) throw new Error('本机 Python 不可用，暂时建不了 Word/Excel：' + String(r.stderr || r.error || '').slice(0, 200))
+}

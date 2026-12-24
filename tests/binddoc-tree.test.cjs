@@ -94,7 +94,7 @@ function fakeReq(method, url, body) {
   assert.ok(view.includes('/folder/new'), '客户端应调 /folder/new')
   assert.ok(view.includes('bp-tree'), 'BindDocPanel 应渲染目录树容器')
   assert.ok(view.includes('bp-trow'), 'BindDocPanel 应渲染树行')
-  assert.ok(view.includes('＋ 新建 md 文件'), '有新建 md 文件按钮')
+  assert.ok(view.includes('＋ 新建文件'), '有新建文件按钮（4 类型 popover）')
   assert.ok(view.includes('＋ 新建文件夹'), '有新建文件夹按钮')
   assert.ok(view.includes('＋ 新建此文件'), '丢失提示条有新建此文件按钮')
   assert.ok(view.includes('createMissingDoc'), '有 createMissingDoc 处理')

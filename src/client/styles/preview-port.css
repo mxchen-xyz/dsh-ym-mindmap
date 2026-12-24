@@ -259,6 +259,19 @@
 .mmd-xtable{border-collapse:collapse;margin:6px 0;font-size:12px}
 .mmd-xtable td{border:1px solid var(--dsw-alias-border-l1);padding:3px 6px;white-space:nowrap}
 .mmd-word-p{margin:6px 0;line-height:1.7}
+.mmd-file-text{width:100%;max-height:70vh;overflow:auto;margin:0;padding:10px 14px;white-space:pre-wrap;word-break:break-word;
+  font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;line-height:1.65;color:#2a2f3a;background:#fbfcfe;border-radius:6px}
+.mmd-file-text.notice{font-family:inherit;color:var(--dsw-alias-label-secondary)}
+
+/* ---------- 新建文件类型选择 popover（草图 §2） ---------- */
+.mmd-bindpanel .bp-typemenu{border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-base);box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px;margin:0 2px 4px}
+.mmd-bindpanel .bp-tm-h{font-size:11px;color:var(--dsw-alias-label-secondary);padding:4px 8px 2px}
+.mmd-bindpanel .bp-tm-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;width:100%;border:none;background:transparent;text-align:left;font:inherit;color:var(--dsw-alias-label-primary);cursor:pointer}
+.mmd-bindpanel .bp-tm-row:hover{background:var(--dsw-alias-bg-layer-2)}
+.mmd-bindpanel .bp-tm-ico{width:20px;text-align:center;flex:none}
+.mmd-bindpanel .bp-tm-t{flex:1}
+.mmd-bindpanel .bp-tm-d{font-size:11px;color:var(--dsw-alias-label-secondary)}
+.mmd-bindpanel .bp-tm-ext{font-size:10.5px;color:var(--dsw-alias-label-secondary);font-family:Consolas,monospace}
 
 /* ---------- 导出 HTML 按钮（右上角） ---------- */
 .exportdock{position:absolute;right:16px;top:14px;z-index:6}
