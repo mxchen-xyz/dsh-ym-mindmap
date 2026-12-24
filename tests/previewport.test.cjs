@@ -37,6 +37,40 @@ const p = (...x) => pathToFileURL(path.join(__dirname, '..', 'src', 'client', ..
   assert.ok(out.pos.b1.x > out.pos.r.x, '分支向右')
   assert.equal(out.edges.length, 2)
 
+  // 布局检测：mind（左右两翼）模式下左右两侧的 y 范围重叠 —— 不能拿「上下的那个兄弟」当相邻。
+  // 回归：根 8 个 map 卡子节点 + 1 个 doc 卡（交替分到左/右翼），不该报 issue。
+  {
+    const kids = []
+    for (let i = 1; i <= 8; i++) kids.push({ id: 'm' + i, text: 'm' + i, mapRef: { mapId: 'x' + i } })
+    kids.push({ id: 'd1', text: '大纲', docRef: { kind: 'local', path: 'a.md' } })
+    const rt = { id: 'r', text: 'R', children: kids }
+    const sz = { r: { w: 90, h: 34 } }
+    for (let i = 1; i <= 8; i++) sz['m' + i] = { w: 240, h: 128 }
+    sz.d1 = { w: 240, h: 70 }
+    const fl = []
+    ;(function walk(n, d) { fl.push({ node: n, depth: d }); (n.children || []).forEach((c) => walk(c, d + 1)) })(rt, 0)
+    const mindOut = layout.computeLayout({ root: rt, flat: fl, measure: (id) => sz[id], mode: 'mind' })
+    assert.equal(mindOut.issues.length, 0, 'mind 模式左右两翼不该互相判成间距偏小（误报）')
+    // 同侧相邻仍是 60px，确实 >= gapOf(卡片 50)
+    const rightY = ['m1', 'm3', 'm5', 'm7', 'd1'].map((id) => mindOut.pos[id].y)
+    for (let i = 1; i < rightY.length; i++) assert.ok(rightY[i] - rightY[i - 1] > 0, '同侧顺序正常')
+    // 逻辑图模式（全部在同一侧）：同样数据也不报
+    const logicOut = layout.computeLayout({ root: rt, flat: fl, measure: (id) => sz[id], mode: 'logic' })
+    assert.equal(logicOut.issues.length, 0, '逻辑图模式同侧间隙 60 >= 50，不该报')
+  }
+  // 真·间距偏小仍要能报（同侧）：非 root 的父节点（place 用 gapOf 排）。
+  // 前一个是纯文本 a（gapOf=30），后一个是 doc 卡片 b（gapOf=50）→ 布局按 gapOf(a)=30 排，required=gapOf(b)=50 → 报 1 条。
+  {
+    const rt = { id: 'r', text: 'R', children: [{ id: 'br', text: 'br', children: [{ id: 'a', text: 'a' }, { id: 'b', text: 'b', docRef: { kind: 'local', path: 'b.md' } }] }] }
+    const sz = { r: { w: 60, h: 30 }, br: { w: 120, h: 30 }, a: { w: 100, h: 30 }, b: { w: 100, h: 60 } }
+    const fl = []
+    ;(function walk(n, d) { fl.push({ node: n, depth: d }); (n.children || []).forEach((c) => walk(c, d + 1)) })(rt, 0)
+    const o = layout.computeLayout({ root: rt, flat: fl, measure: (id) => sz[id], mode: 'logic' })
+    assert.equal(o.issues.length, 1, '同侧 gap 30 < required 50 时应报一条')
+    assert.equal(o.issues[0].to, 'b')
+    assert.equal(o.issues[0].gap, 30)
+  }
+
   // edgeSegments → 3 段肘线，segStyle 返回样式
   const segs = layout.edgeSegments(out.edges[0])
   assert.equal(segs.length, 3)
