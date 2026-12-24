@@ -55,7 +55,7 @@
 
 ### 更新 `res-跨轮待办台账-gap-backlog`
 
-文件：`C:/Users/mxche/Workspace/Projects/日常/dsh-ym-mindmap/.dsh/gap-backlog.md`。说明：
+文件：`.dsh/gap-backlog.md`（工作区相对路径）。说明：
 
 > 跨轮待办台账（更新，先读再原地改，不要整份重写；文件还不存在就新建）。只有 specify 写；specify 和 analyze 读，下一轮 specify 开始先读这里。
 > 固定两区，不增别的节：

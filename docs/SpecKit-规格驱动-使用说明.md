@@ -28,7 +28,7 @@ dsh plugin --profile web add @xiaoso/dsh-workflow-lite
 dsh web
 ```
 
-> 本机核对：`C:\Users\mxche\.dsh\profiles\desktop` 的 `package.json` → dependencies 有 `@xiaoso/dsh-workflow-lite: 0.13.2`，并在 `dsh.profile.bundles` 里。
+> 本机核对：`$env:DSH_PROFILE_DIR`（即 `%USERPROFILE%\.dsh\profiles\desktop`）的 `package.json` → dependencies 有 `@xiaoso/dsh-workflow-lite: 0.13.2`，并在 `dsh.profile.bundles` 里。
 
 ---
 
@@ -50,9 +50,7 @@ dsh web
 
 ## 3. 导入后、第一次跑之前要改的
 
-- ⚠ **「跨轮待办台账 gap-backlog」资源是作者机器的绝对路径**：
-  `C:\Users\mxche\Workspace\Projects\日常\dsh-ym-mindmap\.dsh\gap-backlog.md`
-  → 换机器 / 换工作区要改成你自己的路径（文件不存在会新建）。注意：`.dsh/` 不在 git 里，clone 后要自己建这份台账。
+- ⚠ **「跨轮待办台账 gap-backlog」资源写死了绝对路径** → 换机器 / 换工作区要改成你的路径：工作区相对路径 `.dsh/gap-backlog.md`（文件不存在会新建）。注意：`.dsh/` 不在 git 里，clone 后要自己建这份台账。
 - 工作流设置里 **`runState: true`**（「记录运行状态」）→ 画布实时显示进度；需要 workflow-lite 的该功能。
 - 执行前会弹**输入节点** `ask-goal`：「这次要实现什么功能？」（必填，textarea）→ 回答随计划交给模型。
 - 7 份产出文件（`spec.md` / `plan.md` / `tasks.md` / `implementation.md` / `analyze.md` / `fix-notes.md` / `delivery.md`）

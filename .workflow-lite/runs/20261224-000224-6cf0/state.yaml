@@ -5,7 +5,7 @@ version: 1
 instance: 20261224-000224-6cf0
 workflow: SpecKit-规格驱动
 plan: 71fc0c3a
-graph: C:\Users\mxche\.dsh\workflow-lite\runs\20261224-000224-6cf0\graph.json
+graph: %USERPROFILE%\.dsh\workflow-lite\runs\20261224-000224-6cf0\graph.json
 mode: auto
 status: done
 updatedAt: 2026-12-24T00:24:09.204+08:00
