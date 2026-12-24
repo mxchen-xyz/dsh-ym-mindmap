@@ -4,6 +4,12 @@
   "type": "module",
   "description": "DSH web plugin: one workspace-level mind map stored as Markdown in <workspace>/.dsh/mindmap.md. Nodes can hold local/online documents, sessions (with live status), and child mind maps.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mxchen-xyz/dsh-ym-mindmap.git"
+  },
+  "homepage": "https://github.com/mxchen-xyz/dsh-ym-mindmap#readme",
+  "bugs": "https://github.com/mxchen-xyz/dsh-ym-mindmap/issues",
   "keywords": [
     "dsh",
     "dsh-plugin",
