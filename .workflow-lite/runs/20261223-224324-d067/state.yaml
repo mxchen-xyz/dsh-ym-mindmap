@@ -1,0 +1,150 @@
+# workflow-lite 运行状态（字段含义见 skill workflow-run-state）。
+# 由插件维护：模型用 workflow_lite 的 state 动作改，用户在画布上改。不要直接编辑这个文件。
+
+version: 1
+instance: 20261223-224324-d067
+workflow: SpecKit-规格驱动
+plan: ccbc146f
+graph: C:\Users\mxche\.dsh\workflow-lite\runs\20261223-224324-d067\graph.json
+mode: auto
+status: done
+updatedAt: 2026-12-23T22:56:13.814+08:00
+nodes:
+  specify:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T22:43:31.533+08:00
+    finishedAt: 2026-12-23T22:44:05.118+08:00
+    by: self
+    summary: 按 docs 设计资料写成 57 行规格：9 个用户场景、18 条可验收 FR、7 条 NFR、明确不做的事与 3 条待确认。
+    outputs:
+      - .workflow-lite/runs/20261223-224324-d067/out/spec.md
+  plan:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T22:44:05.118+08:00
+    finishedAt: 2026-12-23T22:44:44.118+08:00
+    by: self
+    summary: 写出 31 行实现计划：Markdown 唯一真相 + mind-elixir 内联 + conversation.view 入口；列出 host/client/shared 全部模块与路由/工具接口。
+    outputs:
+      - .workflow-lite/runs/20261223-224324-d067/out/plan.md
+  tasks:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T22:44:44.118+08:00
+    finishedAt: 2026-12-23T22:44:55.630+08:00
+    by: self
+    summary: 拆成 42 条可勾选任务（T001–T042），按骨架→Host→Host测试→Client→收尾 5 阶段排序，带文件与验收标准。
+    outputs:
+      - .workflow-lite/runs/20261223-224324-d067/out/tasks.md
+  implement:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T22:44:55.630+08:00
+    finishedAt: 2026-12-23T22:50:30.815+08:00
+    by: self
+    summary: 按 tasks.md 42/42 完成：Host（routes/markdown/workspace/docs/activity/maps/tools/confine）+ Client（11 组件/5 hooks/build.mjs 内联 mind-elixir）+ 6 个测试文件全绿 + node --check 全过。
+    outputs:
+      - .workflow-lite/runs/20261223-224324-d067/out/implementation.md
+  analyze:
+    status: done
+    round: 2
+    startedAt: 2026-12-23T22:51:40.906+08:00
+    finishedAt: 2026-12-23T22:51:53.353+08:00
+    by: self
+    verdict: pass
+    summary: "第 2 轮复核：G1–G7 全部已关闭，18 条 FR 全部覆盖，无超出 spec 的改动 → VERDICT: pass，转 deliver。"
+    outputs:
+      - .workflow-lite/runs/20261223-224324-d067/out/analyze.md
+  converge:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T22:50:57.243+08:00
+    finishedAt: 2026-12-23T22:51:39.057+08:00
+    by: self
+    summary: 逐条修完 G1–G7：新增 actions.js（openUrl/openSession/runMenuItem/clickAction）、xmindTheme.js；DocEditorModal 接 docraw/save；useMapNav 加 loadChildMap；7/7 测试通过。
+    outputs:
+      - .workflow-lite/runs/20261223-224324-d067/out/fix-notes.md
+  deliver:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T22:51:54.965+08:00
+    finishedAt: 2026-12-23T22:52:08.850+08:00
+    by: self
+    summary: 写出 40 行交付摘要：做了什么（FR 对应）、改的文件、验证结果、遗留与建议提交信息；analyze 第 2 轮 pass 后交付。
+    outputs:
+      - .workflow-lite/runs/20261223-224324-d067/out/delivery.md
+log:
+  - at: 2026-12-23T22:43:31.533+08:00
+    event: start
+  - at: 2026-12-23T22:43:31.533+08:00
+    node: specify
+    event: start
+    round: 1
+  - at: 2026-12-23T22:44:05.118+08:00
+    node: specify
+    event: done
+    round: 1
+  - at: 2026-12-23T22:44:05.118+08:00
+    node: plan
+    event: start
+    round: 1
+  - at: 2026-12-23T22:44:44.118+08:00
+    node: plan
+    event: done
+    round: 1
+  - at: 2026-12-23T22:44:44.118+08:00
+    node: tasks
+    event: start
+    round: 1
+  - at: 2026-12-23T22:44:55.630+08:00
+    node: tasks
+    event: done
+    round: 1
+  - at: 2026-12-23T22:44:55.630+08:00
+    node: implement
+    event: start
+    round: 1
+  - at: 2026-12-23T22:50:30.815+08:00
+    node: implement
+    event: done
+    round: 1
+  - at: 2026-12-23T22:50:30.815+08:00
+    node: analyze
+    event: start
+    round: 1
+  - at: 2026-12-23T22:50:55.713+08:00
+    node: analyze
+    event: done
+    round: 1
+    verdict: fail
+  - at: 2026-12-23T22:50:57.243+08:00
+    node: converge
+    event: start
+    round: 1
+  - at: 2026-12-23T22:51:39.057+08:00
+    node: converge
+    event: done
+    round: 1
+  - at: 2026-12-23T22:51:40.906+08:00
+    node: analyze
+    event: start
+    round: 2
+  - at: 2026-12-23T22:51:53.353+08:00
+    node: analyze
+    event: done
+    round: 2
+    verdict: pass
+  - at: 2026-12-23T22:51:54.965+08:00
+    node: deliver
+    event: start
+    round: 1
+  - at: 2026-12-23T22:52:08.850+08:00
+    node: deliver
+    event: done
+    round: 1
+  - at: 2026-12-23T22:52:08.850+08:00
+    event: done
+  - at: 2026-12-23T22:56:13.814+08:00
+    event: note
+    detail: "用户确认后执行 plugin_manager install_bundle：首次失败（tool 必须声明 output schema）；修 tools.js 的 output 后再次失败（schema type 数组不支持）；改 tree 类型后 set_plugin 重载 → application: applied。cordis_inspect 确认 conversation.view 出现 mindmap（order 5）occruant，7 个 mindmap_* 工具已注册，fiberPhase active。"

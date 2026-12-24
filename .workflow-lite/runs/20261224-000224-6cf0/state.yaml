@@ -1,0 +1,121 @@
+# workflow-lite 运行状态（字段含义见 skill workflow-run-state）。
+# 由插件维护：模型用 workflow_lite 的 state 动作改，用户在画布上改。不要直接编辑这个文件。
+
+version: 1
+instance: 20261224-000224-6cf0
+workflow: SpecKit-规格驱动
+plan: 71fc0c3a
+graph: C:\Users\mxche\.dsh\workflow-lite\runs\20261224-000224-6cf0\graph.json
+mode: auto
+status: done
+updatedAt: 2026-12-24T00:24:09.204+08:00
+nodes:
+  specify:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T00:02:39.448+08:00
+    finishedAt: 2026-12-24T00:08:06.508+08:00
+    by: self
+    summary: 按 审查-UI验收-2612232355.md 写了 spec：8 条 FR 覆盖 D-01~D-06 + 待补测 + 运维安装验收；3 个待确认已问用户并确认。
+    outputs:
+      - .workflow-lite/runs/20261224-000224-6cf0/out/spec.md
+  plan:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T00:08:06.508+08:00
+    finishedAt: 2026-12-24T00:08:34.946+08:00
+    summary: 写了 plan.md：技术选型（可选 mapId 的 /save）、改动文件清单、接口与数据变化、验证方式。
+    outputs:
+      - .workflow-lite/runs/20261224-000224-6cf0/out/plan.md
+  tasks:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T00:08:34.946+08:00
+    finishedAt: 2026-12-24T00:08:50.425+08:00
+    summary: tasks.md：4 个阶段 12 条任务 T001~T012（改名三连、折叠右键、子图落盘、待补测与安装验收）。
+    outputs:
+      - .workflow-lite/runs/20261224-000224-6cf0/out/tasks.md
+  implement:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T00:08:50.425+08:00
+    finishedAt: 2026-12-24T00:23:31.461+08:00
+    summary: 12/12 任务完成：D-01~D-06 修复 + 待补测 + 运维安装验收（occupant mindmap order5 active，7 工具）、build、新增 ui-acceptance 测试 10/10 全绿。
+    outputs:
+      - .workflow-lite/runs/20261224-000224-6cf0/out/implementation.md
+  analyze:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T00:23:31.461+08:00
+    finishedAt: 2026-12-24T00:23:56.651+08:00
+    verdict: pass
+    summary: "对照原文逐条核对：D-01~D-06 均有 FR 覆盖且有代码行证据；FR-7 待补测部分达成（EDIT-12 未验、SESS-01 数据前提不满足）；FR-8 运维验收通过。结论一致可交付（VERDICT: pass）。"
+    outputs:
+      - .workflow-lite/runs/20261224-000224-6cf0/out/analyze.md
+  converge:
+    status: skipped
+  deliver:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T00:23:56.651+08:00
+    finishedAt: 2026-12-24T00:24:09.204+08:00
+    summary: delivery.md：交付摘要（做了什么/改动文件/验证/遗留/建议提交信息）。工作流全部完成。
+    outputs:
+      - .workflow-lite/runs/20261224-000224-6cf0/out/delivery.md
+log:
+  - at: 2026-12-24T00:02:39.448+08:00
+    event: start
+  - at: 2026-12-24T00:02:39.448+08:00
+    node: specify
+    event: start
+    round: 1
+  - at: 2026-12-24T00:08:06.508+08:00
+    node: specify
+    event: done
+    round: 1
+  - at: 2026-12-24T00:08:06.508+08:00
+    node: plan
+    event: start
+    round: 1
+  - at: 2026-12-24T00:08:34.946+08:00
+    node: plan
+    event: done
+    round: 1
+  - at: 2026-12-24T00:08:34.946+08:00
+    node: tasks
+    event: start
+    round: 1
+  - at: 2026-12-24T00:08:50.425+08:00
+    node: tasks
+    event: done
+    round: 1
+  - at: 2026-12-24T00:08:50.425+08:00
+    node: implement
+    event: start
+    round: 1
+  - at: 2026-12-24T00:23:31.461+08:00
+    node: implement
+    event: done
+    round: 1
+  - at: 2026-12-24T00:23:31.461+08:00
+    node: analyze
+    event: start
+    round: 1
+  - at: 2026-12-24T00:23:56.651+08:00
+    node: analyze
+    event: done
+    round: 1
+    verdict: pass
+  - at: 2026-12-24T00:23:56.651+08:00
+    node: deliver
+    event: start
+    round: 1
+  - at: 2026-12-24T00:24:01.654+08:00
+    node: converge
+    event: skipped
+  - at: 2026-12-24T00:24:09.204+08:00
+    node: deliver
+    event: done
+    round: 1
+  - at: 2026-12-24T00:24:09.204+08:00
+    event: done

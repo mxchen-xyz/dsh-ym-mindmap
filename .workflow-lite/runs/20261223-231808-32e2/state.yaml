@@ -1,0 +1,127 @@
+# workflow-lite 运行状态（字段含义见 skill workflow-run-state）。
+# 由插件维护：模型用 workflow_lite 的 state 动作改，用户在画布上改。不要直接编辑这个文件。
+
+version: 1
+instance: 20261223-231808-32e2
+workflow: SpecKit-规格驱动
+plan: 155af057
+graph: C:\Users\mxche\.dsh\workflow-lite\runs\20261223-231808-32e2\graph.json
+mode: auto
+status: done
+updatedAt: 2026-12-23T23:25:03.255+08:00
+note: "全部步骤走完：specify→plan→tasks→implement→analyze（VERDICT: pass）→deliver；converge 未走（analyze 一次 pass）。"
+nodes:
+  specify:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T23:18:27.336+08:00
+    finishedAt: 2026-12-23T23:19:24.161+08:00
+    by: self
+    summary: 按审查 2612232313 写成 21 条可验收 FR 的规格（10 个用户场景）：P0 编辑能力 5 条、P1 交互链路 10 条、P2 边界 4 条 + 死代码清理；含 NFR、不做的事与 2 条待确认。
+    outputs:
+      - .workflow-lite/runs/20261223-231808-32e2/out/spec.md
+  plan:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T23:19:24.161+08:00
+    finishedAt: 2026-12-23T23:20:05.552+08:00
+    by: self
+    summary: 写出 60 行实现计划：自绘 DOM 上的纯函数 treeOps + history + shortcuts + sessionState；MindMapView 接线；新增 /bind-session；删 21 个死代码文件；注明了验证方式。
+    outputs:
+      - .workflow-lite/runs/20261223-231808-32e2/out/plan.md
+  tasks:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T23:20:05.552+08:00
+    finishedAt: 2026-12-23T23:20:24.214+08:00
+    by: self
+    summary: 拆成 24 条可勾选任务（T001–T024），按 阶段A 纯函数基础→B 画布编辑接线→C 导航与会话→D 清理收尾 4 段，带文件与验收标准；已建 timeline 叶子 24 条。
+    outputs:
+      - .workflow-lite/runs/20261223-231808-32e2/out/tasks.md
+  implement:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T23:20:24.214+08:00
+    finishedAt: 2026-12-23T23:24:37.126+08:00
+    by: self
+    summary: 按 tasks.md 24/24 完成：新增 treeOps/history/shortcuts/sessionState 4 个 lib；MindMapView 接编辑/键盘/拖拽/撤销/面包屑/会话/绑定；routes 加 /bind-session；删 21 个死代码文件；9 个测试文件全绿 + node --check + build 成功。
+    outputs:
+      - .workflow-lite/runs/20261223-231808-32e2/out/implementation.md
+  analyze:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T23:24:37.126+08:00
+    finishedAt: 2026-12-23T23:24:54.207+08:00
+    by: self
+    verdict: pass
+    summary: "21/21 FR 均有对应任务与实现；tasks 24/24 完成；9/9 测试通过、node --check 全过、build 成功；无阻塞差距 → VERDICT: pass，转 deliver。"
+    outputs:
+      - .workflow-lite/runs/20261223-231808-32e2/out/analyze.md
+  converge:
+    status: skipped
+  deliver:
+    status: done
+    round: 1
+    startedAt: 2026-12-23T23:24:54.207+08:00
+    finishedAt: 2026-12-23T23:25:03.255+08:00
+    by: self
+    summary: 写出 40 行交付摘要：做了什么（FR 对应）、改动文件、验证结果、遗留与建议提交信息。
+    outputs:
+      - .workflow-lite/runs/20261223-231808-32e2/out/delivery.md
+log:
+  - at: 2026-12-23T23:18:27.336+08:00
+    event: start
+  - at: 2026-12-23T23:18:27.336+08:00
+    node: specify
+    event: start
+    round: 1
+  - at: 2026-12-23T23:19:24.161+08:00
+    node: specify
+    event: done
+    round: 1
+  - at: 2026-12-23T23:19:24.161+08:00
+    node: plan
+    event: start
+    round: 1
+  - at: 2026-12-23T23:20:05.552+08:00
+    node: plan
+    event: done
+    round: 1
+  - at: 2026-12-23T23:20:05.552+08:00
+    node: tasks
+    event: start
+    round: 1
+  - at: 2026-12-23T23:20:24.214+08:00
+    node: tasks
+    event: done
+    round: 1
+  - at: 2026-12-23T23:20:24.214+08:00
+    node: implement
+    event: start
+    round: 1
+  - at: 2026-12-23T23:24:37.126+08:00
+    node: implement
+    event: done
+    round: 1
+  - at: 2026-12-23T23:24:37.126+08:00
+    node: analyze
+    event: start
+    round: 1
+  - at: 2026-12-23T23:24:54.207+08:00
+    node: analyze
+    event: done
+    round: 1
+    verdict: pass
+  - at: 2026-12-23T23:24:54.207+08:00
+    node: deliver
+    event: start
+    round: 1
+  - at: 2026-12-23T23:25:03.255+08:00
+    node: deliver
+    event: done
+    round: 1
+  - at: 2026-12-23T23:25:03.255+08:00
+    node: converge
+    event: skipped
+  - at: 2026-12-23T23:25:03.255+08:00
+    event: done
