@@ -1,6 +1,6 @@
 {
   "name": "dsh-ym-mindmap",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "DSH web plugin: one workspace-level mind map stored as Markdown in <workspace>/.dsh/mindmap.md. Nodes can hold local/online documents, sessions (with live status), and child mind maps.",
   "license": "MIT",
