@@ -1,0 +1,100 @@
+# dsh-ym-mindmap
+
+> DSH（DeepSeek Harness）Web 插件：**工作区级思维导图** —— 一个工作区一张图，节点可挂**文档**（本地 md / 在线 URL，缩略图）、**会话**（状态点，点击打开）、**子思维导图**（缩略图 + 模型总结，点击前往）。
+>
+> **当前阶段（2026-12-24）：设计 v5 已实现、已安装（desktop profile · link 安装）、已重载生效。**
+
+## 状态一览
+
+| 项 | 状态 |
+|---|---|
+| 插件名 | **`dsh-ym-mindmap`**（2026-12-23 用户选定；前缀沿用 `dsh-ym-voice-assistant` 的命名习惯） |
+| 设计稿 | ✅ **已定稿（v5 最终版）** |
+| 实现 | ✅ 代码已写（`src/host` / `src/client` / `lib/client.js` / `tests`） |
+| 安装 | ✅ desktop profile · `include:dsh-ym-mindmap` · link → 仓库根 · `fiberPhase: active` |
+| 验证 | ✅ `conversation.view` occupants 含 `mindmap order 5 active`；host 工具 15 个；`node tests/run-all.cjs` 12 个文件全过 |
+| 现状 | [docs/现状-261224.md](./docs/现状-261224.md) |
+| 目标 DSH | `0.3.0-rc.4`（本机运行版本） |
+
+## 开发
+
+- `npm install mind-elixir` → `node build.mjs` 生成 `lib/client.js`（内联 mind-elixir）
+- `node tests/run-all.cjs` 跑全部测试
+- `node --check` 检查全部 JS
+
+## 目录
+
+```
+dsh-ym-mindmap/
+├── README.md                              ← 本文件
+├── package.json · cordis.patch.yml · index.js · client.js · build.mjs · icon.svg · LICENSE
+├── src/
+│   ├── host/
+│   │   ├── index.js                       ← apply：webServer 路由 + tools 注册
+│   │   ├── routes.js                      ← /dsh-ym-mindmap（18 条路由）
+│   │   ├── markdown.js                    ← md ⇄ tree
+│   │   ├── workspace.js · docs.js · docSummary.js · confine.js · state/config.js
+│   │   ├── sessionActivity.js · sessionTranscript.js
+│   │   ├── maps.js · officePreview.js
+│   │   ├── exportHtml.js · exportViewer.js · zip.js   ← 导出只读 HTML 工程
+│   │   └── tools.js                       ← 15 个 mindmap_* 工具
+│   ├── client/
+│   │   ├── index.js                       ← slots / locale / styles 装配
+│   │   ├── slots/conversationView.js      ← conversation.view tab（id mindmap, order 5）
+│   │   ├── components/MindMapView.jsx     ← 主组件（Canvas / ContextMenu / DocModal / FilePreviewModal / …）
+│   │   ├── lib/{mindmapModel,layout,treeOps,history,shortcuts,sessionState,mdRender,escapeHtml}.js
+│   │   └── styles/{mindmap.css,preview-port.css}
+│   └── shared/{constants,types,filekinds}.js
+├── locale/{zh,en}.json
+├── lib/client.js                          ← 构建产物（node build.mjs）
+├── tests/                                 ← 12 个 *.test.cjs + run-all.cjs
+├── docs/
+│   ├── README.md · 00-上下文总览.md · 现状-261224.md · SOP-dsh-ym-mindmap.md
+│   ├── 运维-安装与排障.md · 复盘-从对话生成-261224.md · 目录规范-dsh-ym-mindmap.md
+│   ├── 调研笔记… · 工具链与脚手架调研… · UI-设计参考… · 设计修订-v2…（存档）
+│   ├── 审查-功能缺口-2612232313.md · 测试用例-UI验收-2612232355.md · 审查-UI验收-2612232355.md（历史快照）
+│   └── 示例文件/{示例-图片.png,示例-表格.xlsx,示例-报告.pdf,示例-文档.docx}
+└── preview/
+    ├── dsh-ym-mindmap-preview.html         ← 界面效果预览（HTML mock）
+    └── shot-*.png                          ← 截图
+```
+
+## 一句话结论
+
+以 [TheycallmeXH/dsh-mindmap](https://github.com/TheycallmeXH/dsh-mindmap) 的「**Markdown 为唯一真相**」为数据模型（`%%…%%` 记号、heading/list 树），**画布换 mind-elixir 内核**（XMind 逻辑图风），并新增：
+
+- **文档节点**：`%%doc:file:…%%` / `%%doc:url:…%%` → 画布显示**文档缩略卡片**；本地 → 点击弹窗（**预览/编辑**）写回；在线 → 点击浏览器直接打开。
+- **会话节点**：`%%session:<sessionId>%%` → 显示**会话状态**（🟢运行中 / 🟡等你确认 / ⚪空闲 / 🔴出错）+「正在做什么」摘要；点击 → 弹窗看该会话的消息（弹窗内「↪ 打开会话」/ 右键「↪ 打开会话」= `uiWorkspace.openSession(id)` 切到该会话）。
+- **子思维导图节点**：`%%map:<mapId>%%` → 缩略图 + **当前会话模型总结** → 点击前往；**面包屑**跟着变 `日常 › rag › 检索详图`（可点回退）。
+- **工作区级唯一**：一个工作区一张图，文件在 `<workspace.path>/.dsh/mindmap.md`。新建会话初始是**空状态** → 点「新建」→ 只有中心节点「新主题」。
+- **唯一菜单**：右键节点 → 上下文菜单（含 挂文件… / 绑会话…）。
+- **访问入口**：对话 tab 的右边（第一个）→ 注册 `conversation.view`，id `mindmap`，order 5。
+
+### 12-24 新增（摘要）
+
+- **会话状态实时**：`useSessionStatus` 根 hook（`running` / `pendingInteraction` / `completionFailed` / `completionUnread`）；会话卡重设计（状态胶囊 /「在问你」引用块 / 正在做什么 / cwd，**不显示 sessionId**）。
+- **文件预览**：`fileKindOf` → md / image / excel / pdf / word；`GET /raw`、`GET /file-preview`（python 解析 Excel/Word）；节点卡徽标；「挂文档」→「挂文件」；示例在 `docs/示例文件/`。
+- **导出只读 HTML 工程（zip）**：右上角「导出 HTML」→ `GET|POST /export-zip` → `index.html` + `maps/` + `sessions/` + `data/` + `files/` + `assets/` + `manifest.json`。
+- **从对话生成**：空状态按钮 → `genPrompt(workspaceId)` → `uiWorkspace.connectWorkspace` → 新会话发送提示词 → AI 用 mindmap 工具建图。
+- **工具 15 个**（`mindmap_read/save/doc_list/doc_bind/doc_unbind/session_list/session_bind/session_unbind/map_read/map_save/map_bind/map_unbind/doc_read/doc_save/node`）；`workspaceId` 可省略（按 cwd 反查）。
+- **布局检测**：`computeLayout` 返回 `issues` → toast「布局检测：N 处节点间距偏小」。
+
+## 阅读顺序
+
+1. [00-上下文总览.md](./docs/00-上下文总览.md) —— 需求演变 + 结论速览（先看这个）
+2. [SOP-dsh-ym-mindmap.md](./docs/SOP-dsh-ym-mindmap.md) —— **主 SOP（最终版 v5）**
+3. [目录规范-dsh-ym-mindmap.md](./docs/目录规范-dsh-ym-mindmap.md) —— 目录规范
+4. [调研笔记-两个上游插件对比.md](./docs/调研笔记-两个上游插件对比.md) —— 来源依据
+5. [工具链与脚手架调研.md](./docs/工具链与脚手架调研.md) —— 脚手架/模板/热重载
+6. [设计修订-v2-工作区级导图与会话节点.md](./docs/设计修订-v2-工作区级导图与会话节点.md) —— v2 修订原文（存档；已并入 SOP）
+7. [UI-设计参考-其他思维导图产品.md](./docs/UI-设计参考-其他思维导图产品.md) —— XMind 风 UI 对照
+8. **[运维-安装与排障.md](./docs/运维-安装与排障.md)** —— **说「安装」就照这个做**（构建 → 安装/重载 → 验证 → 坑）
+9. [现状-261224.md](./docs/现状-261224.md) —— **实现现状快照（2026-12-24）**
+10. [复盘-从对话生成-261224.md](./docs/复盘-从对话生成-261224.md) —— 从对话生成复盘与优化
+11. [SpecKit-规格驱动-使用说明.md](./docs/SpecKit-规格驱动-使用说明.md) —— SpecKit 工作流包怎么用（要装 `@xiaoso/dsh-workflow-lite`）
+
+**界面效果预览** → [preview/dsh-ym-mindmap-preview.html](./preview/dsh-ym-mindmap-preview.html)（HTML mock，双击浏览器打开）· 说明 [preview/README.md](./preview/README.md)
+
+## 上级目录
+
+- `../_mindmap_research/` — 两个上游仓的本地克隆（调研用）

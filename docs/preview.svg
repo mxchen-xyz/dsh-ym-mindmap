@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="dsh-ym-mindmap 预览：工作区级思维导图">
+  <rect width="640" height="300" fill="#f7f7f5"/>
+  <rect x="24" y="24" width="84" height="28" rx="8" fill="#e8e8e4"/>
+  <rect x="30" y="32" width="72" height="12" rx="3" fill="#cfd4d8"/>
+  <rect x="24" y="70" width="592" height="206" rx="12" fill="#ffffff" stroke="#e2e2dd"/>
+  <rect x="60" y="140" width="84" height="40" rx="10" fill="#3b6fe0"/>
+  <path d="M144 160 H 206 V 116 H 268" stroke="#c9c2b4" stroke-width="1.8" fill="none"/>
+  <path d="M144 160 H 206 V 160 H 268" stroke="#c9c2b4" stroke-width="1.8" fill="none"/>
+  <path d="M144 160 H 206 V 204 H 268" stroke="#c9c2b4" stroke-width="1.8" fill="none"/>
+  <rect x="268" y="100" width="120" height="32" rx="8" fill="#ffffff" stroke="#dd7878" stroke-width="1.5"/>
+  <rect x="268" y="144" width="120" height="32" rx="8" fill="#ffffff" stroke="#1e66f5" stroke-width="1.5"/>
+  <rect x="268" y="188" width="120" height="32" rx="8" fill="#ffffff" stroke="#40a02b" stroke-width="1.5"/>
+  <path d="M388 116 H 430 V 92 H 470" stroke="#c9c2b4" stroke-width="1.8" fill="none"/>
+  <rect x="470" y="76" width="118" height="32" rx="8" fill="#f4f7ff" stroke="#a9c0ee"/>
+  <rect x="470" y="130" width="118" height="44" rx="8" fill="#f4f7ff" stroke="#a9c0ee"/>
+  <path d="M388 204 H 470" stroke="#c9c2b4" stroke-width="1.8" fill="none"/>
+  <rect x="470" y="186" width="118" height="36" rx="8" fill="#f4f7ff" stroke="#a9c0ee"/>
+</svg>

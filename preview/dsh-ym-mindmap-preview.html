@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-ym-mindmap · 界面效果预览 v2（XMind 风格）</title>
+<style>
+/* ---------- DSH 主题 token ---------- */
+:root{
+  --dsw-alias-bg-base:#ffffff;
+  --dsw-alias-bg-layer-1:#f7f8fa;
+  --dsw-alias-bg-layer-2:#eef0f4;
+  --dsw-alias-bg-overlay:#ffffff;
+  --dsw-alias-border-l1:#e6e8ee;
+  --dsw-alias-border-l2:#d4d8e2;
+  --dsw-alias-brand-primary:#3b6fe0;
+  --dsw-alias-label-primary:#1b1f27;
+  --dsw-alias-label-secondary:#6b7280;
+  --dsw-alias-state-error-primary:#e5484d;
+  --dsw-alias-state-idle-primary:#9aa3b2;
+  --dsw-alias-state-success-primary:#22a06b;
+  --dsw-alias-state-warn-primary:#d99a1f;
+  --dsw-specific-sidebar-fill:#f4f5f8;
+  --map-bg:#f6f6f6;
+  --root-bg:#4c4f69; --root-fg:#fff;
+  --node-fg:#444446;
+}
+[data-theme="dark"]{
+  --dsw-alias-bg-base:#16171a;
+  --dsw-alias-bg-layer-1:#1e2024;
+  --dsw-alias-bg-layer-2:#262a31;
+  --dsw-alias-bg-overlay:#1e2024;
+  --dsw-alias-border-l1:#2c3038;
+  --dsw-alias-border-l2:#3a404b;
+  --dsw-alias-brand-primary:#6d9bff;
+  --dsw-alias-label-primary:#e8ebf1;
+  --dsw-alias-label-secondary:#9aa3b2;
+  --dsw-alias-state-error-primary:#ff6b6e;
+  --dsw-alias-state-idle-primary:#6b7280;
+  --dsw-alias-state-success-primary:#3ecc8f;
+  --dsw-alias-state-warn-primary:#e7b13c;
+  --dsw-specific-sidebar-fill:#1a1c20;
+  --map-bg:#252526;
+  --root-bg:#2d3748; --root-fg:#fff;
+  --node-fg:#cccccc;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px}
+
+/* ---------- 预览控制条 ---------- */
+.previewbar{position:fixed;left:0;right:0;top:0;height:34px;z-index:9999;display:flex;align-items:center;gap:12px;padding:0 14px;background:#0f1115;color:#c9cfdb;font-size:12px}
+.previewbar b{color:#fff}
+.previewbar .sp{flex:1}
+.previewbar button{background:#23262d;color:#c9cfdb;border:1px solid #333842;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:12px}
+.previewbar button.on{background:#3b6fe0;border-color:#3b6fe0;color:#fff}
+
+/* ---------- 外壳 ---------- */
+.shell{display:flex;height:100vh;padding-top:34px}
+.leftcol{width:230px;flex:none;background:var(--dsw-specific-sidebar-fill);border-right:1px solid var(--dsw-alias-border-l1);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.leftcol .brand{font-weight:600;font-size:13px;padding:8px 10px;color:var(--dsw-alias-label-secondary)}
+.wsrow{margin-top:6px;padding:7px 10px;border-radius:8px;font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
+.sess{margin-left:10px;padding:6px 10px;border-radius:7px;font-size:12.5px;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:6px;cursor:pointer}
+.sess:hover{background:var(--dsw-alias-bg-layer-2)}
+.sess.sel{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.sess .dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dot.g{background:var(--dsw-alias-state-success-primary)} .dot.y{background:var(--dsw-alias-state-warn-primary)} .dot.i{background:var(--dsw-alias-state-idle-primary)} .dot.r{background:var(--dsw-alias-state-error-primary)}
+.leftcol .sp{flex:1}
+.footbtn{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:12.5px;color:var(--dsw-alias-label-secondary);display:flex;gap:8px;align-items:center;border:1px dashed var(--dsw-alias-border-l2);opacity:.75}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.htitle{padding:12px 18px 0;display:flex;align-items:center;gap:10px}
+.htitle h1{font-size:19px;margin:0;font-weight:700}
+.htitle .mode{font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.tabs{padding:10px 18px 0;display:flex;gap:22px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:14px}
+.tab{padding:6px 2px 9px;color:var(--dsw-alias-label-secondary);cursor:pointer;position:relative;border:none;background:none;font:inherit}
+.tab:hover{color:var(--dsw-alias-label-primary)}
+.tab.on{color:var(--dsw-alias-brand-primary);font-weight:600}
+.tab.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--dsw-alias-brand-primary);border-radius:2px}
+.tabmore{color:var(--dsw-alias-label-secondary)}
+
+.view{flex:1;min-height:0;position:relative;overflow:hidden}
+.placeholder{padding:40px;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:2}
+
+/* ---------- 画布 ---------- */
+.canvas{position:absolute;inset:0;overflow:hidden;background:var(--map-bg);cursor:grab}
+.canvas.grabbing{cursor:grabbing}
+.world{position:absolute;left:50%;top:50%;transform-origin:0 0}
+.branch{position:absolute;pointer-events:none;overflow:visible}
+.lbl{position:absolute;transform:translate(-50%,-50%);font-size:11px;letter-spacing:.06em;color:var(--dsw-alias-label-secondary);text-transform:uppercase;pointer-events:none;opacity:.8}
+
+/* 节点：XMind 逻辑图风 —— 中心主题蓝块、L1 彩色文字（带序号）、子级纯文字无框 */
+.md-node{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;
+  padding:2px 4px;border-radius:4px;font-size:13px;line-height:1.4;white-space:nowrap;
+  background:transparent;color:var(--node-fg);border:none;
+  transition:background .12s ease}
+.md-node:hover{background:rgba(120,140,170,.08)}
+.md-node.root{background:#3b6fe0;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;padding:6px 12px;box-shadow:0 2px 6px rgba(59,111,224,.28)}
+.md-node.lvl1{font-size:13.5px;font-weight:600}
+.md-node.leaf{font-size:13px}
+.md-node.sel{outline:2px solid #4dc4ff;outline-offset:1px;border-radius:4px}
+.md-node .plus,.md-node .collapse{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-bg-overlay);border:1.2px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;cursor:pointer;color:#8a94a6}
+.md-node .plus{right:-20px;top:50%;transform:translateY(-50%);opacity:0}
+.md-node:hover .plus{opacity:1}
+.md-node .collapse{left:-20px;top:50%;transform:translateY(-50%)}
+.md-node .collapse.in{left:auto;right:-20px}
+
+/* 文档缩略卡片（挂在 docRef 的节点上，用 dangerouslySetInnerHTML） */
+.md-node.docnode{display:block;padding:0;border-radius:14px;white-space:normal;width:212px;overflow:visible;border:1.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay)}
+.md-node.docnode .hit{cursor:pointer;display:block;border-radius:12px;overflow:hidden}
+.md-node.docnode .hdr{display:flex;align-items:center;gap:6px;padding:8px 11px 5px;font-size:12.5px;font-weight:700;color:var(--dsw-alias-label-primary)}
+.md-node.docnode .hdr .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.md-node.docnode .body{padding:0 11px 7px;font-size:11.5px;line-height:1.55;color:#8a93a2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.md-node.docnode .tagrow{display:flex;align-items:center;gap:6px;padding:0 11px 9px}
+.badge{font-size:10px;border-radius:5px;padding:1px 6px;line-height:16px}
+.badge.local{color:#1d9a62;background:rgba(34,160,107,.1)}
+.badge.online{color:#3b6fe0;background:rgba(59,111,224,.1)}
+.docnode .stripe{position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:14px 0 0 14px;background:currentColor}
+
+/* 会话卡片：状态点 + 「正在做什么」 */
+.md-node.sessnode{display:block;padding:0;border-radius:14px;white-space:normal;width:228px;border:1.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay)}
+.md-node.sessnode .hit{cursor:pointer;display:block;padding:8px 11px 7px;border-radius:12px}
+.sessnode .top{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--dsw-alias-label-primary)}
+.sessnode .top .st{margin-left:auto;font-size:11px;font-weight:600;display:flex;align-items:center;gap:5px}
+.sessnode .desc{padding:3px 0 0;font-size:11.5px;color:#8a93a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sessnode .sid{font-size:10.5px;color:#9aa3b2;font-family:ui-monospace,Consolas,monospace;margin-top:3px}
+.sessnode.running{box-shadow:inset 3px 0 0 var(--dsw-alias-state-success-primary)}
+.sessnode.waiting{box-shadow:inset 3px 0 0 var(--dsw-alias-state-warn-primary)}
+.sessnode.idle{box-shadow:inset 3px 0 0 var(--dsw-alias-state-idle-primary)}
+.sessnode.error{box-shadow:inset 3px 0 0 var(--dsw-alias-state-error-primary)}
+.sessnode.archived{opacity:.45}
+
+/* 子思维导图节点：缩略图 + AI 摘要 + 点击前往 */
+.md-node.mapnode{display:block;padding:0;border-radius:14px;white-space:normal;width:232px;border:1.5px solid #c9d6f5;background:var(--dsw-alias-bg-overlay)}
+.md-node.mapnode .hit{cursor:pointer;display:block;border-radius:12px;overflow:hidden}
+.mapnode .mmhdr{display:flex;align-items:center;gap:6px;padding:7px 10px 5px;font-size:12.5px;font-weight:700;color:var(--dsw-alias-label-primary)}
+.mapnode .mmhdr .micon{width:22px;height:22px;border-radius:5px;background:linear-gradient(135deg,#dfe8ff,#b9ccff);display:inline-flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.mapnode .mmsum{padding:0 10px 6px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mapnode .mmmeta{display:flex;align-items:center;gap:6px;padding:0 10px 8px}
+.mapnode .mmbadge{font-size:10px;border-radius:5px;padding:1px 6px;line-height:16px;color:#3b6fe0;background:rgba(59,111,224,.1)}
+.mapnode .mmarr{margin-left:auto;font-size:11px;color:#3b6fe0}
+.mapnode .thumbsvg{display:block;width:100%;height:44px;border-bottom:1px solid var(--dsw-alias-border-l1);background:linear-gradient(180deg,#f3f7ff,#eef3ff)}
+
+/* 面包屑（可点：上一级 / 子导图） */
+.crumb{display:flex;align-items:center;gap:5px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:4px 8px;font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.crumb .cp{cursor:pointer;border:none;background:none;font:inherit;color:var(--dsw-alias-label-secondary);padding:2px 4px;border-radius:5px}
+.crumb .cp:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.crumb .cp.cur{color:var(--dsw-alias-label-primary);font-weight:600;cursor:default}
+.crumb .sep{opacity:.5}
+.crumb .file{color:var(--dsw-alias-label-secondary);opacity:.85;font-size:11.5px}
+
+/* 画布工具条 */
+.canvastop{position:absolute;left:16px;top:14px;z-index:5;display:flex;align-items:center;gap:8px}
+.canvastop .crumb{background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.canvastop .crumb b{color:var(--dsw-alias-label-primary)}
+.canvastop button{background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:7px;padding:5px 9px;font-size:12px;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.canvastop button.primary{background:var(--dsw-alias-brand-primary);color:#fff;border-color:var(--dsw-alias-brand-primary)}
+.zoomrow{position:absolute;right:16px;bottom:14px;z-index:5;display:flex;gap:4px}
+.zoomrow button{background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;width:28px;height:26px;cursor:pointer;color:var(--dsw-alias-label-secondary)}
+.hintbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:11.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:4px 12px;z-index:5;white-space:nowrap}
+
+/* 右键上下文菜单 */
+.ctxmenu{position:fixed;z-index:300;display:none;flex-direction:column;min-width:168px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12.5px}
+.ctxmenu.show{display:flex}
+.ctxmenu button{border:none;background:transparent;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer;color:var(--dsw-alias-label-primary);font:inherit}
+.ctxmenu button:hover{background:var(--dsw-alias-bg-layer-2)}
+.ctxmenu .sep{height:1px;background:var(--dsw-alias-border-l1);margin:3px 4px}
+
+/* 右侧格式面板（XMind 的「格式」面板，可收起） */
+.fmtpanel{position:absolute;right:0;top:0;bottom:0;width:236px;background:var(--dsw-alias-bg-overlay);border-left:1px solid var(--dsw-alias-border-l1);padding:12px;font-size:12px;color:var(--dsw-alias-label-secondary);z-index:4}
+.fmtpanel h4{margin:0 0 8px;font-size:12px;color:var(--dsw-alias-label-primary)}
+.fmtpanel .sec{margin-bottom:14px}
+.fmtpanel .row{display:flex;justify-content:space-between;padding:3px 0}
+.fmtpanel .swatch{width:16px;height:16px;border-radius:5px;display:inline-block}
+.fmtpanel .k{color:var(--dsw-alias-label-secondary)}
+.fmtpanel .pill{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);font-size:11px;margin:2px 3px 0 0}
+
+/* 弹窗 */
+.modal-mask{position:fixed;inset:0;background:rgba(16,18,22,.45);z-index:100;display:none;align-items:center;justify-content:center}
+.modal-mask.show{display:flex}
+.modal{width:min(720px,86vw);max-height:80vh;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.modal .mhdr{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:13px;font-weight:600}
+.modal .mhdr .path{font-weight:400;color:var(--dsw-alias-label-secondary);font-size:12px}
+.modal .mhdr .grow{flex:1}
+.modal .mhdr button{border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:4px 10px;font-size:12px;background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}
+.modal .mhdr button.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff}
+.modal .segtabs{display:inline-flex;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;overflow:hidden;margin-right:8px}
+.modal .segtabs button{border:0;border-radius:0;padding:4px 12px;font-size:12px}
+.modal .segtabs button.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
+.modal .docview{flex:1;min-height:300px;overflow:auto;padding:14px 20px}
+.modal .docview h1{font-size:20px;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.modal .docview h2{font-size:16px;margin:14px 0 6px}
+.modal .docview h3{font-size:14px;margin:12px 0 4px}
+.modal .docview p{margin:6px 0;line-height:1.7}
+.modal .docview ul{margin:4px 0 4px;padding-left:20px}
+.modal .docview li{margin:2px 0;line-height:1.6}
+.modal .docview code{background:var(--dsw-alias-bg-layer-2);border-radius:4px;padding:1px 5px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.modal .docview pre{background:var(--dsw-alias-bg-layer-2);border-radius:8px;padding:10px 12px;overflow:auto;font-size:12px}
+.modal .docview blockquote{border-left:3px solid var(--dsw-alias-border-l2);margin:6px 0;padding:2px 10px;color:var(--dsw-alias-label-secondary)}
+.modal .docview a{color:var(--dsw-alias-brand-primary)}
+.modal textarea{flex:1;min-height:300px;border:none;resize:none;padding:14px 16px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.65;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);outline:none}
+.modal .mfoot{display:flex;justify-content:space-between;padding:8px 14px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+
+.toast{position:fixed;left:50%;bottom:50px;transform:translateX(-50%);background:#111418;color:#fff;border-radius:8px;padding:8px 16px;font-size:12.5px;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="previewbar">
+  <b>dsh-ym-mindmap</b> · 界面效果预览 v2（XMind / mind-elixir 风）
+  <span class="sp"></span>
+  <button id="btnTheme">切换深浅色</button>
+  <button id="btnDoc">本地文档弹窗</button>
+  <button id="btnPanel">格式面板</button>
+  <button id="btnEmpty">新建会话初始态</button>
+</div>
+
+<div class="shell">
+  <aside class="leftcol">
+    <div class="brand">DeepSeek Harness</div>
+    <div class="wsrow">▾ 日常（workspace）</div>
+    <div class="sess sel"><span class="dot g"></span> 需求评审会议</div>
+    <div class="sess"><span class="dot i"></span> 把 3 个 md 记到导图</div>
+    <div class="sess"><span class="dot y"></span> 评审结论整理</div>
+    <div class="sess"><span class="dot i"></span> 排期讨论</div>
+    <div class="sp"></div>
+    <div class="footbtn">🧭 思维导图（可选 dock）</div>
+  </aside>
+
+  <div class="main">
+    <div class="htitle">
+      <h1>DSH 思维导图插件调研与设计</h1>
+      <span class="mode">🧩 标准模式</span>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab" data-tab="chat">对话</button>
+      <button class="tab on" data-tab="mindmap">思维导图</button>
+      <button class="tab" data-tab="flow">工作流</button>
+      <button class="tab" data-tab="ctx">上下文</button>
+      <button class="tab" data-tab="team">编队</button>
+      <button class="tab" data-tab="stats">统计</button>
+      <span class="tabmore">···</span>
+    </div>
+
+    <div class="view" id="view">
+      <div class="placeholder" id="ph" style="display:none">
+        这是 DSH 原有的「<span id="phName">对话</span>」视图。<br>
+        <button id="backToMap">返回「思维导图」</button>
+      </div>
+
+      <div id="mindmapView" style="position:absolute;inset:0">
+        <!-- 新建会话初始态：还没建导图时的空状态 -->
+        <div id="emptyState" style="display:none;position:absolute;inset:0;z-index:6;background:var(--map-bg);align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center">
+          <div style="font-size:44px">🧭</div>
+          <div style="font-size:16px;font-weight:700;color:var(--dsw-alias-label-primary)">这个工作区还没有思维导图</div>
+          <div style="font-size:12.5px;color:var(--dsw-alias-label-secondary);line-height:1.8">一个工作区一张图 · 存在 <code>.dsh/mindmap.md</code><br>新建后会得到一张只有中心节点「新主题」的空导图</div>
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button id="btnNewMap" style="background:var(--dsw-alias-brand-primary);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer">＋ 新建思维导图</button>
+            <button id="btnNewFromChat" style="background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;color:var(--dsw-alias-label-primary)">从对话生成</button>
+          </div>
+          <div style="font-size:11.5px;color:var(--dsw-alias-label-secondary);opacity:.7">也可以直接问 AI：「帮我画一张思维导图」</div>
+        </div>
+
+        <div class="canvastop">
+          <div class="crumb" id="crumb"></div>
+          <button title="重读">⟳</button>
+        </div>
+
+        <div class="canvas" id="canvas">
+          <div class="world" id="world"></div>
+          <div class="hintbar">Enter 同级 · Tab 子节点 · Ctrl+Enter 父节点 · F2 改名 · Delete 删除 · 拖拽换父级 · Ctrl+Z 撤销 · 右键节点 → 菜单</div>
+          <div class="zoomrow"><button id="zin">＋</button><button id="zfit">⤢</button><button id="zout">－</button></div>
+        </div>
+
+        <aside class="fmtpanel" id="fmtpanel" style="display:none">
+          <div class="sec"><h4>结构</h4><span class="pill">思维导图（左右）</span><span class="pill">向右逻辑图</span><span class="pill">向下组织图</span></div>
+          <div class="sec"><h4>主题</h4>
+            <div class="row"><span class="k">形状</span><span>圆角药丸</span></div>
+            <div class="row"><span class="k">填充</span><span class="swatch" style="background:#fff;border:1px solid #ddd"></span></div>
+            <div class="row"><span class="k">字号</span><span>13</span></div>
+          </div>
+          <div class="sec"><h4>分支</h4>
+            <div class="row"><span class="k">线型</span><span>曲线（粗细渐变）</span></div>
+            <div class="row"><span class="k">配色</span><span>彩虹分支 × 10</span></div>
+          </div>
+          <div class="sec"><h4>画布</h4><div class="row"><span class="k">背景</span><span>#f6f6f6</span></div></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="docMask">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="mhdr">
+      <span>📄</span><span id="docName">README.md</span>
+      <span class="path" id="docPath">docs/README.md</span><span class="grow"></span>
+      <div class="segtabs" id="docTabs">
+        <button id="tabPreview" class="on" data-mode="preview">预览</button>
+        <button id="tabEdit" data-mode="edit">编辑</button>
+      </div>
+      <button id="docCancel">取消</button><button class="primary" id="docSave">保存</button><button id="docClose">✕</button>
+    </div>
+    <div class="docview" id="docView"></div>
+    <textarea id="docText" spellcheck="false" style="display:none"></textarea>
+    <div class="mfoot"><span id="docStat">—</span><span>本地 md · 保存后写回原文件</span></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="ctxmenu" id="ctxmenu"></div>
+
+<script>
+/* =========================================================
+   dsh-ym-mindmap · HTML 效果预览 v2（XMind / mind-elixir 风）
+   ========================================================= */
+
+/* 调色板：mind-elixir Latte 默认 palette（每根主分支一个颜色） */
+const PALETTE = ['#dd7878','#ea76cb','#8839ef','#e64553','#fe640b','#df8e1d','#40a02b','#209fb5','#1e66f5','#7287fd'];
+
+const DOCS = {
+  'docs/README.md': { title:'README.md', text:'# 日常工作区 · 总览\n\n## 本周重点\n- 思维导图插件设计\n- 评审会结论整理\n' },
+  'docs/SOP.md': { title:'SOP.md', text:'# dsh-ym-mindmap SOP\n\n## 0. 一句话\n工作区级思维导图。\n' },
+  'notes/meeting.md': { title:'meeting.md', text:'# 需求评审会 纪要\n\n- 确认：一个工作区一张导图\n- 确认：点会话节点 → 打开会话\n' }
+};
+
+/* 树：用参考图（XMind 截图「rag」）的内容做示例（取其中一部分） */
+let TREE = {
+  id:'n0', text:'rag', kind:'root',
+  children:[
+    { id:'b1', text:'项目背景', kind:'branch', color:4, children:[
+      { id:'b11', text:'落地参数细节', children:[ { id:'b111', text:'准确率/核心指标' } ] },
+      { id:'b12', text:'开发人员', children:[ { id:'b121', text:'具体分工' } ] },
+      { id:'b13', text:'里程碑', children:[
+        { id:'b131', text:'版本差异' },
+        { id:'b132', text:'核心参数的提升', children:[
+          { id:'b1321', text:'准确率' }, { id:'b1322', text:'召回率' }, { id:'b1323', text:'qps' }
+        ] }
+      ] },
+      { id:'b14', text:'业务边界' },
+      { id:'d1', kind:'doc', doc:'docs/项目背景.md', local:true }
+    ]},
+    { id:'b2', text:'解析', kind:'branch', color:4, children:[
+      { id:'b21', text:'pdf', children:[
+        { id:'b211', text:'table' }, { id:'b212', text:'yolo + orc' }, { id:'b213', text:'页面混合' }, { id:'b214', text:'双栏' }
+      ] },
+      { id:'b22', text:'xlsx' },
+      { id:'b23', text:'版本管理', children:[ { id:'b231', text:'增量更新' } ] }
+    ]},
+    { id:'b4', text:'检索', kind:'branch', color:4, children:[
+      { id:'b41', text:'bm25' }, { id:'b42', text:'混合' },
+      { id:'b43', text:'rerank', children:[ { id:'b431', text:'输出/输出大小' } ] },
+      { id:'m1', kind:'map', mapId:'retr', title:'检索详图',
+        summary:'AI 总结：召回三条路（BM25 / 向量 / 混合）+ rerank 重排 + 评测口径。' }
+    ]},
+    { id:'b5', text:'稳定性', kind:'branch', color:4, children:[
+      { id:'b51', text:'可控', children:[ { id:'b511', text:'成本控制' }, { id:'b512', text:'执行流程' } ] },
+      { id:'b52', text:'自愈', children:[ { id:'b521', text:'bug处理' }, { id:'b522', text:'长任务治理' } ] },
+      { id:'s1', kind:'sess', sid:'session-6e7b8cbe-cbef-42e4-80bd-213d6aaeac5b', name:'稳定性评审', state:'running', desc:'正在运行 bash · 第 3 步' }
+    ]}
+  ]
+};
+
+/* 文档卡用的示例内容（对应参考图里 1. 项目背景 等） */
+DOCS['docs/项目背景.md'] = { title:'项目背景.md', text:'# 项目背景\n\n## 落地参数细节\n- 准确率 / 核心指标\n\n## 里程碑\n- 版本差异\n- 核心参数的提升：准确率、召回率、qps\n' };
+
+/* ★ 子思维导图：节点可挂「思维导图」→ 缩略图节点（摘要 = 当前会话的模型总结）*/
+const MAPS = {
+  root: TREE,
+  retr: { id:'r0', text:'检索详图', kind:'root', children:[
+    { id:'r1', text:'召回', kind:'branch', color:4, children:[
+      { id:'r11', text:'bm25' }, { id:'r12', text:'向量' }, { id:'r13', text:'混合' }
+    ]},
+    { id:'r2', text:'重排', kind:'branch', color:4, children:[
+      { id:'r21', text:'cross-encoder' }, { id:'r22', text:'rerank 模型' }
+    ]},
+    { id:'r3', text:'评测', kind:'branch', color:4, children:[
+      { id:'r31', text:'召回率' }, { id:'r32', text:'准确率' }
+    ]}
+  ]}
+};
+let MAP_PATH = ['root'];   // 面包屑：当前在哪个（子）导图
+function mapLabel(id){ const m=MAPS[id]; return (m && (m.text||'思维导图')) || id; }
+function curMapId(){ return MAP_PATH[MAP_PATH.length-1]; }
+
+/* ---- flatten + layout：简单左右（root 居中，分支按侧分布） ---- */
+function flatten(node, depth=0, out=[]){ out.push({node, depth}); (node.children||[]).forEach(c=>flatten(c, depth+1, out)); return out; }
+
+/* 布局：先量节点宽高（DOM 量完再摆） —— 这里用估计 + 后量 */
+let POS = {}; let SIZE = {};
+
+function measure(el){ const r = el.getBoundingClientRect(); return {w:r.width, h:r.height}; }
+
+/* ---------- 渲染 ---------- */
+const world = document.getElementById('world');
+let selectedId = null;
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function nodeHTML(n){
+  if (n.kind === 'doc') {
+    const d = n.local ? DOCS[n.doc] : { title:n.title };
+    const preview = n.local ? (d.text.split('\n').filter(l=>l.trim() && !l.startsWith('#')).slice(0,2).join(' ')) : n.url.replace(/^https?:\/\//,'').slice(0,42);
+    return `<div class="hit" data-mmd-node="${n.id}">
+      <div class="hdr"><span>${n.local?'📄':'🔗'}</span><span class="fn">${esc(d.title)}</span></div>
+      <div class="body">${esc(preview)}</div>
+      <div class="tagrow"><span class="badge ${n.local?'local':'online'}">${n.local?'MD · 本地':'↗ 在线'}</span></div>
+    </div>`;
+  }
+  if (n.kind === 'sess') {
+    const stText={running:'运行中',waiting:'等你确认',idle:'空闲',error:'出错'}[n.state]||'';
+    const stDot={running:'g',waiting:'y',idle:'i',error:'r'}[n.state]||'i';
+    return `<div class="hit" data-mmd-node="${n.id}">
+      <div class="top"><span>◉</span><span>${esc(n.name)}</span><span class="st"><span class="dot ${stDot}"></span>${stText}</span></div>
+      <div class="desc">${esc(n.desc)}</div>
+      <div class="sid">${esc(n.sid.slice(0,18))}…</div>
+    </div>`;
+  }
+  if (n.kind === 'map') {
+    // 子思维导图卡片：缩略图(示意) + 标题 + 模型总结 + 「子导图」
+    return `<div class="hit" data-mmd-node="${n.id}">
+      <svg class="thumbsvg" viewBox="0 0 232 44" preserveAspectRatio="none">
+        <rect x="8" y="16" width="24" height="12" rx="3" fill="#3b6fe0"/>
+        <path d="M32 22 H62 M62 10 V34 M62 10 H90 M62 22 H90 M62 34 H90" stroke="#9fb6e8" stroke-width="1.1" fill="none"/>
+        <rect x="90" y="4" width="34" height="9" rx="2" fill="#dbe6fb"/><rect x="90" y="18" width="34" height="9" rx="2" fill="#dbe6fb"/><rect x="90" y="32" width="34" height="9" rx="2" fill="#dbe6fb"/>
+        <path d="M124 8 H150 M124 22 H150 M124 36 H150" stroke="#c9d6f5" stroke-width="1"/>
+      </svg>
+      <div class="mmhdr"><span class="micon">🧭</span><span>${esc(n.title)}</span></div>
+      <div class="mmsum">${esc(n.summary)}</div>
+      <div class="mmmeta"><span class="mmbadge">子导图</span><span class="mmarr">前往 →</span></div>
+    </div>`;
+  }
+  if (n.kind === 'branch') {
+    // XMind 逻辑图风：L1 用 分支色 + 序号前缀「1. 」
+    const idx = TREE.children.indexOf(n) + 1;
+    return `<span style="color:${PALETTE[n.color]}">${idx}. ${esc(n.text)}</span>`;
+  }
+  return esc(n.text);
+}
+
+function renderTree(){
+  world.innerHTML = '';
+  world.style.transform = 'translate(0px,0px) scale(1)';   // 量之前回到 1:1
+  const all = flatten(TREE);
+  // 建 DOM
+  for (const {node:n} of all){
+    const el = document.createElement('div');
+    el.className='md-node '+(n.kind==='root'?'root':n.kind==='branch'?'lvl1':'')+(n.kind==='doc'?' docnode':n.kind==='sess'?' sessnode':n.kind==='map'?' mapnode':'')+(n.state?' '+n.state:'');
+    el.dataset.id = n.id;
+    el.innerHTML = nodeHTML(n);
+    if (n.kind==='branch'||n.kind==='root'){
+      // collapse 按钮（示意）
+      const c = document.createElement('div'); c.className='collapse in'+(n.kind==='root'?'':' in'); c.textContent='−';
+      el.appendChild(c);
+    }
+    world.appendChild(el);
+    if (n.kind==='root'||n.kind==='branch'){
+      const p = document.createElement('div'); p.className='plus'; p.textContent='+';
+      p.title = '添加子节点 (Tab)'; p.onclick=(e)=>{e.stopPropagation(); toast('Tab：新建子节点');};
+      el.appendChild(p);
+    }
+  }
+  layoutAll(all); drawEdges(all);
+}
+
+/* 量尺寸 */
+function layoutAll(all){
+  // 量
+  for (const {node:n} of all){ const el=world.querySelector(`[data-id="${n.id}"]`); const r=el.getBoundingClientRect(); SIZE[n.id]={w:r.width,h:r.height}; }
+  const R = TREE; const rw=SIZE[R.id].w, rh=SIZE[R.id].h;
+  // XMind「逻辑图」风：所有分支向右展开（对齐参考图）
+  const rightKids = R.children.slice();
+  const leftKids  = [];
+  POS[R.id] = {x:0,y:0};
+  layoutSide(rightKids, +1, rw/2 + 70, -rh/2);
+  if (leftKids.length) layoutSide(leftKids, -1, -(rw/2 + 70), -rh/2);
+
+  // 写坐标
+  for (const {node:n} of all){
+    const el=world.querySelector(`[data-id="${n.id}"]`);
+    el.style.left = POS[n.id].x+'px'; el.style.top = POS[n.id].y+'px';
+  }
+
+  // ★ 居中：把整棵树的 bbox 中心平移到 (0,0)
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  for (const {node:n} of all){
+    const p=POS[n.id], s=SIZE[n.id];
+    minX=Math.min(minX,p.x-s.w/2); maxX=Math.max(maxX,p.x+s.w/2);
+    minY=Math.min(minY,p.y-s.h/2); maxY=Math.max(maxY,p.y+s.h/2);
+  }
+  const dx=-(minX+maxX)/2, dy=-(minY+maxY)/2;
+  for (const {node:n} of all){ POS[n.id].x+=dx; POS[n.id].y+=dy; const el=world.querySelector(`[data-id="${n.id}"]`); el.style.left=POS[n.id].x+'px'; el.style.top=POS[n.id].y+'px'; }
+}
+
+/* 一侧：分支纵向排 */
+function layoutSide(kids, sign, startX, top){
+  let y = 0;
+  // 每棵子树占的高度
+  const span = (n)=>{ const s=SIZE[n.id]; let h=s.h; const kids=n.children||[]; if(kids.length){ let acc=0; kids.forEach(k=>acc+=span(k)+14); acc-=14; h=Math.max(s.h, acc);} return h; };
+  const total = kids.reduce((a,k)=>a+span(k)+34,0)-34;
+  y = -total/2;
+  for (const k of kids){
+    const h = span(k);
+    place(k, sign, startX, y + h/2);
+    y += h + 34;
+  }
+}
+function place(n, sign, x, cy){
+  const s = SIZE[n.id];
+  const cx = sign>0 ? x + s.w/2 : x - s.w/2;
+  POS[n.id] = {x:cx, y:cy};
+  const kids=n.children||[];
+  if(!kids.length) return;
+  const span = (q)=>{ const ss=SIZE[q.id]; let h=ss.h; const kk=q.children||[]; if(kk.length){ let acc=0; kk.forEach(k=>acc+=span(k)+12); acc-=12; h=Math.max(ss.h,acc);} return h; };
+  const total = kids.reduce((a,k)=>a+span(k)+12,0)-12;
+  let y = cy - total/2;
+  const childX = sign>0 ? cx + s.w/2 + 56 : cx - s.w/2 - 56;
+  for (const k of kids){
+    const h = span(k);
+    place(k, sign, childX, y + h/2);
+    y += h + 12;
+  }
+}
+
+/* 连线：XMind 风 —— div 旋转细线（根→L1 用分支色，其余浅灰米色） */
+function drawEdges(all){
+  // 清掉旧线
+  world.querySelectorAll('.edge,.edgedot').forEach(x=>x.remove());
+  for (const {node:n} of all){
+    if (!n.children) continue;
+    for (const k of n.children){
+      const a = POS[n.id], b = POS[k.id];
+      const aw = SIZE[n.id].w, aw2=SIZE[k.id].w;
+      const sign = b.x >= a.x ? 1 : -1;
+      const x1 = a.x + sign*aw/2, y1 = a.y;
+      const x2 = b.x - sign*aw2/2, y2 = b.y;
+      const dx = x2-x1, dy = y2-y1;
+      const isL1 = (n.kind === 'root' && k.kind === 'branch');
+      const color = isL1 ? PALETTE[k.color] : '#c9c2b4';
+      const w = isL1 ? 1.8 : 1.3;
+      const mx = x1 + (sign>0 ? 16 : -16);   // 肘点：离父节点 16px
+      const addSeg = (sx,sy,ex,ey) => {
+        const ddx=ex-sx, ddy=ey-sy, L=Math.sqrt(ddx*ddx+ddy*ddy); if(L<0.5) return;
+        const e=document.createElement('div'); e.className='edge';
+        e.style.cssText=`position:absolute;left:${sx}px;top:${sy}px;width:${L}px;height:0;border-top:${w}px solid ${color};transform-origin:0 0;transform:rotate(${Math.atan2(ddy,ddx)}rad);pointer-events:none;`;
+        world.appendChild(e);
+      };
+      // 肘形：父横 → 竖 → 子横
+      addSeg(x1, y1, mx, y1);
+      addSeg(mx, y1, mx, y2);
+      addSeg(mx, y2, x2, y2);
+    }
+  }
+}
+
+/* ---------- 交互 ---------- */
+const ctxmenu = document.getElementById('ctxmenu');
+
+/* ★ 前往（子）导图 + 面包屑 */
+function gotoCrumbs(mapId){
+  MAP_PATH = MAP_PATH.slice(0, MAP_PATH.indexOf(mapId)+1);
+  if (MAP_PATH[MAP_PATH.length-1] !== mapId) MAP_PATH.push(mapId);
+  TREE = MAPS[curMapId()];
+  selectedId = null; POS = {}; SIZE = {};
+  renderTree(); fitView(); renderCrumb();
+}
+function enterChildMap(mapId){
+  if (MAP_PATH[MAP_PATH.length-1] === mapId) return;
+  MAP_PATH.push(mapId);
+  TREE = MAPS[mapId];
+  selectedId = null; POS = {}; SIZE = {};
+  renderTree(); fitView(); renderCrumb();
+  toast('进入子导图：'+mapLabel(mapId));
+}
+function renderCrumb(){
+  const c = document.getElementById('crumb');
+  const parts = MAP_PATH.map((id,i)=>{
+    const cls = i===MAP_PATH.length-1 ? 'cp cur' : 'cp';
+    return `<button class="${cls}" data-goto="${id}">${esc(mapLabel(id))}</button>` + (i<MAP_PATH.length-1 ? '<span class="sep">›</span>' : '');
+  });
+  c.innerHTML = `<span title="工作区">日常</span><span class="sep">›</span>` + parts.join('') + `<span class="file">.dsh/mindmap.md</span>`;
+}
+document.getElementById('crumb').addEventListener('click', (e)=>{
+  const b = e.target.closest('button[data-goto]'); if(!b) return;
+  const id=b.dataset.goto;
+  if (id === curMapId()) return;
+  MAP_PATH = MAP_PATH.slice(0, MAP_PATH.indexOf(id)+1);
+  TREE = MAPS[curMapId()]; selectedId=null; POS={}; SIZE={};
+  renderTree(); fitView(); renderCrumb();
+});
+
+world.addEventListener('click', (e)=>{
+  const hit = e.target.closest('[data-mmd-node]');
+  const nodeEl = e.target.closest('.md-node');
+  if (!nodeEl) return;
+  const id = nodeEl.dataset.id;
+  const n = flatten(TREE).find(x=>x.node.id===id).node;
+  if (n.kind==='doc' && hit){
+    if (n.local) openDoc(n.doc); else { toast('↗ 浏览器打开：'+n.url); }
+    return;
+  }
+  if (n.kind==='sess' && hit){ toast('uiWorkspace.openSession("'+n.sid.slice(0,18)+'…") → 切到该会话'); return; }
+  if (n.kind==='map' && hit){ enterChildMap(n.mapId); return; }
+  select(id);
+});
+
+function select(id){
+  selectedId = id;
+  document.querySelectorAll('.md-node.sel').forEach(x=>x.classList.remove('sel'));
+  const el = world.querySelector(`[data-id="${id}"]`); if(el) el.classList.add('sel');
+}
+
+/* ---------- 右键上下文菜单（XMind / mind-elixir 的 contextMenu） ---------- */
+let ctxId = null;
+function hideCtx(){ ctxmenu.classList.remove('show'); ctxId=null; }
+function showCtx(id, x, y){
+  ctxId = id;
+  const n = flatten(TREE).find(q=>q.node.id===id).node;
+  const items = [];
+  if (n.kind === 'doc') items.push(['openDoc', n.local ? '📄 打开（预览 / 编辑）' : '↗ 在浏览器打开']);
+  if (n.kind === 'sess') items.push(['openSess', '↪ 打开会话']) ;
+  if (n.kind === 'map') items.push(['goMap', '🧭 前往该思维导图']);
+  items.push(['child','＋ 子节点'],['sib','＋ 同级'],['edit','✎ 改名'],['del','🗑 删除'],['---','—']);
+  items.push(['AddDoc','📄 挂文档…'],['AddSess','👤 绑会话…'],['---','—']);
+  items.push(['fold','− 折叠 / 展开']);
+  ctxmenu.innerHTML = items.map(([act,label])=> act==='---' ? '<div class="sep"></div>' : `<button data-act="${act}">${label}</button>`).join('');
+  ctxmenu.style.left = Math.min(x, window.innerWidth-220) + 'px';
+  ctxmenu.style.top  = Math.min(y, window.innerHeight-380) + 'px';
+  ctxmenu.classList.add('show');
+}
+world.addEventListener('contextmenu', (e)=>{
+  const nodeEl = e.target.closest('.md-node');
+  if (!nodeEl) return;
+  e.preventDefault();
+  select(nodeEl.dataset.id);
+  showCtx(nodeEl.dataset.id, e.clientX, e.clientY);
+});
+ctxmenu.addEventListener('click', (e)=>{
+  const b=e.target.closest('button'); if(!b||!b.dataset.act) return;
+  const act=b.dataset.act, n=flatten(TREE).find(q=>q.node.id===ctxId).node;
+  if(act==='openDoc'){ if(n.local) openDoc(n.doc); else toast('↗ 浏览器打开：'+n.url); }
+  else if(act==='openSess') toast('uiWorkspace.openSession("'+n.sid.slice(0,18)+'…") → 切到该会话');
+  else if(act==='goMap') enterChildMap(n.mapId);
+  else if(act==='AddDoc') toast('挂文档：选工作区 .md / 输入 URL → 绑到「'+n.text+'」');
+  else if(act==='AddSess') toast('绑会话：从 workspace.sessionIds 选一个 → %%session:<id>%%');
+  else toast({child:'Tab：新建子节点',sib:'Enter：新建同级节点',edit:'F2：编辑主题',del:'Delete：删除',fold:'折叠 / 展开'}[act]||act);
+  hideCtx();
+});
+document.addEventListener('mousedown',(e)=>{ if(!e.target.closest('#ctxmenu')) hideCtx(); });
+document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') hideCtx(); });
+
+/* 画布平移 / 缩放 */
+let scale=1, tx=0, ty=0, drag=null;
+const canvas=document.getElementById('canvas');
+function applyT(){ world.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`; }
+canvas.addEventListener('wheel',(e)=>{ e.preventDefault(); scale=Math.min(2,Math.max(.4, scale+(e.deltaY<0?.08:-.08))); applyT(); },{passive:false});
+canvas.addEventListener('mousedown',(e)=>{ if(e.target.closest('.md-node')||e.target.closest('.canvastop')) return; drag={x:e.clientX,y:e.clientY,tx,ty}; canvas.classList.add('grabbing'); });
+window.addEventListener('mousemove',(e)=>{ if(!drag) return; tx=drag.tx+(e.clientX-drag.x); ty=drag.ty+(e.clientY-drag.y); applyT(); });
+window.addEventListener('mouseup',()=>{ drag=null; canvas.classList.remove('grabbing'); });
+document.getElementById('zin').onclick=()=>{scale=Math.min(2,scale+.15);applyT();};
+document.getElementById('zout').onclick=()=>{scale=Math.max(.4,scale-.15);applyT();};
+document.getElementById('zfit').onclick=()=>{scale=1;tx=0;ty=0;applyT();};
+
+/* ---- 弹窗 ---- */
+let editingDoc=null;
+let docMode='preview';   // preview | edit
+
+/* 极简 markdown → HTML（headings / list / bold / code / quote / codeblock） */
+function mdToHtml(md){
+  const esc2=(s)=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const lines=String(md).replace(/\r/g,'').split('\n');
+  const out=[]; let inCode=false, inUl=false;
+  const inline=(s)=>esc2(s)
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  for (const line of lines){
+    if (/^```/.test(line)){ if(!inCode){ out.push('<pre>'); inCode=true; } else { out.push('</pre>'); inCode=false; } continue; }
+    if (inCode){ out.push(esc2(line)); continue; }
+    if (inUl && !/^\s*[-*] /.test(line)){ out.push('</ul>'); inUl=false; }
+    let m;
+    if ((m=/^(#{1,3}) (.*)$/.exec(line))){ const lv=m[1].length; out.push(`<h${lv}>${inline(m[2])}</h${lv}>`); continue; }
+    if ((m=/^\s*[-*] (.*)$/.exec(line))){ if(!inUl){ out.push('<ul>'); inUl=true; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+    if ((m=/^> (.*)$/.exec(line))){ out.push(`<blockquote>${inline(m[1])}</blockquote>`); continue; }
+    if (line.trim()===''){ out.push(''); continue; }
+    out.push(`<p>${inline(line)}</p>`);
+  }
+  if (inUl) out.push('</ul>'); if (inCode) out.push('</pre>');
+  return out.join('\n');
+}
+function renderDocView(){
+  const v=document.getElementById('docView'), t=document.getElementById('docText');
+  if(docMode==='preview'){ v.style.display='block'; t.style.display='none'; v.innerHTML=mdToHtml(t.value); }
+  else { v.style.display='none'; t.style.display='block'; }
+  document.querySelectorAll('#docTabs button').forEach(b=>b.classList.toggle('on', b.dataset.mode===docMode));
+}
+document.getElementById('docTabs').addEventListener('click',(e)=>{
+  const b=e.target.closest('button'); if(!b||!b.dataset.mode) return;
+  docMode=b.dataset.mode; renderDocView();
+  if(docMode==='edit') setTimeout(()=>document.getElementById('docText').focus(),30);
+});
+
+function openDoc(path){
+  editingDoc=path; const d=DOCS[path];
+  document.getElementById('docName').textContent=d.title;
+  document.getElementById('docPath').textContent=path;
+  document.getElementById('docText').value=d.text;
+  document.getElementById('docStat').textContent=d.text.length+' 字';
+  docMode='preview'; renderDocView();
+  document.getElementById('docMask').classList.add('show');
+}
+document.getElementById('docText').addEventListener('input',(e)=>{ document.getElementById('docStat').textContent=e.target.value.length+' 字'; });
+document.getElementById('docSave').onclick=()=>{ if(editingDoc){ DOCS[editingDoc].text=document.getElementById('docText').value; toast('已写回 '+editingDoc+'（POST /dsh-ym-mindmap/docraw/save）'); } document.getElementById('docMask').classList.remove('show'); renderTree(); };
+document.getElementById('docCancel').onclick=()=>document.getElementById('docMask').classList.remove('show');
+document.getElementById('docClose').onclick=()=>document.getElementById('docMask').classList.remove('show');
+document.getElementById('docMask').addEventListener('click',(e)=>{ if(e.target.id==='docMask') document.getElementById('docMask').classList.remove('show'); });
+document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') document.getElementById('docMask').classList.remove('show'); });
+
+/* tab */
+document.querySelectorAll('#tabs .tab').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.remove('on')); t.classList.add('on');
+    if(t.dataset.tab==='mindmap'){ document.getElementById('mindmapView').style.display='block'; document.getElementById('ph').style.display='none'; }
+    else { document.getElementById('mindmapView').style.display='none'; document.getElementById('ph').style.display='block'; document.getElementById('phName').textContent=t.textContent; }
+  };
+});
+document.getElementById('backToMap').onclick=()=>document.querySelector('#tabs .tab[data-tab="mindmap"]').click();
+
+/* 顶部控制条 */
+let theme='light';
+document.getElementById('btnTheme').onclick=()=>{ theme=theme==='light'?'dark':'light'; document.documentElement.dataset.theme=theme; };
+document.getElementById('btnDoc').onclick=()=>openDoc('docs/项目背景.md');
+document.getElementById('btnPanel').onclick=()=>{ const p=document.getElementById('fmtpanel'); p.style.display = p.style.display==='none'?'block':'none'; };
+document.getElementById('btnEmpty').onclick=()=>{ showEmptyState(); toast('新建会话初始态：这个工作区还没有思维导图'); };
+
+/* toast */
+let tt; function toast(m){ const el=document.getElementById('toast'); el.textContent=m; el.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('show'),1800); }
+
+/* ---------- 自动适配：按 bbox 缩到画布内 ---------- */
+function fitView(){
+  const all = flatten(TREE);
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  for (const {node:n} of all){ const p=POS[n.id], s=SIZE[n.id];
+    minX=Math.min(minX,p.x-s.w/2); maxX=Math.max(maxX,p.x+s.w/2);
+    minY=Math.min(minY,p.y-s.h/2); maxY=Math.max(maxY,p.y+s.h/2); }
+  const cw=canvas.clientWidth||1200, ch=canvas.clientHeight||700;
+  const bw=maxX-minX+120, bh=maxY-minY+260;
+  scale = Math.min(1, Math.min(cw/bw, ch/bh) * 0.9);
+  // 居中：bbox 中心对齐画布中心（world 定位在 left:50% top:50%，故 tx/ty 为使 bbox 中心落回 0）
+  tx = -((minX+maxX)/2) * scale;
+  ty = -((minY+maxY)/2) * scale - 10;   // 稍上移，给底部提示条留位置
+  applyT();
+}
+
+/* ---------- 新建会话初始态（还没导图时） ---------- */
+const EMPTY_TREE = { id:'e0', text:'新主题', kind:'root', children:[] };
+let isFreshMap = false;
+function showEmptyState(){
+  document.getElementById('emptyState').style.display='flex';
+  document.getElementById('mindmapView').querySelector('.canvastop').style.display='none';
+  document.getElementById('canvas').style.display='none';
+}
+function hideEmptyState(){
+  document.getElementById('emptyState').style.display='none';
+  document.getElementById('mindmapView').querySelector('.canvastop').style.display='flex';
+  document.getElementById('canvas').style.display='block';
+}
+/* 新建：建 .dsh/mindmap.md → 只有中心节点「新主题」 */
+function newMap(){
+  MAPS.root = EMPTY_TREE; TREE = MAPS.root; MAP_PATH=['root'];
+  isFreshMap = true;
+  hideEmptyState();
+  renderTree(); fitView(); renderCrumb();
+  toast('已新建 .dsh/mindmap.md → 中心节点「新主题」（F2 改名 / Tab 加子节点）');
+}
+document.getElementById('btnNewMap').onclick = newMap;
+document.getElementById('btnNewFromChat').onclick = ()=>{ toast('给 AI 说：「帮我画一张思维导图」→ 它会写入 .dsh/mindmap.md'); };
+
+/* init */
+renderTree(); fitView(); renderCrumb();
+window.addEventListener('resize', ()=>{ renderTree(); fitView(); });
+(function(){ const s=new URLSearchParams(location.search).get('state')||'';
+  if(s==='dark') document.getElementById('btnTheme').click();
+  if(s==='doc') openDoc('docs/项目背景.md');
+  if(s==='docedit'){ openDoc('docs/项目背景.md'); docMode='edit'; renderDocView(); }
+  if(s==='panel') document.getElementById('btnPanel').click();
+  if(s==='ctxmenu'){ const el=world.querySelector('[data-id="b1"]'); if(el){ const r=el.getBoundingClientRect(); showCtx('b1', r.right+6, r.top+10); } }
+  if(s==='submap') enterChildMap('retr');
+  if(s==='mapnode'){ const el=world.querySelector('[data-id="m1"]'); if(el){ const r=el.getBoundingClientRect(); showCtx('m1', r.right+6, r.top+10); } }
+  if(s==='empty') showEmptyState();
+  if(s==='newmap'){ newMap(); }
+})();
+</script>
+</body>
+</html>
