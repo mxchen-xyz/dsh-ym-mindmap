@@ -20,7 +20,7 @@ import { fileKindOf, FILE_KIND_LABEL } from '../shared/filekinds.js'
 import { confine } from './confine.js'
 import { parseMarkdown, renderMarkdown, countNodes, declaresMindmap, findNode } from './markdown.js'
 import { listWorkspaces, getWorkspace, memberSessions, readWorkspaceMap, writeWorkspaceMap, newMapMarkdown } from './workspace.js'
-import { readDocRaw, saveDocRaw, docThumb, listDocs } from './docs.js'
+import { readDocRaw, saveDocRaw, docThumb, listDocs, listTree, newDoc, newFolder } from './docs.js'
 import { activityFromEvents } from './sessionActivity.js'
 import { transcriptFromEvents } from './sessionTranscript.js'
 import { readChildMap, writeChildMap, createChildMap } from './maps.js'
@@ -217,8 +217,30 @@ export function createHandler(ctx) {
       if (route === '/list' && method === 'GET') {
         const ws = getWorkspace(ctx, url.searchParams.get('workspaceId') ?? '')
         if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
-        const entries = await listDocs(ws, url.searchParams.get('dir') ?? '')
-        return sendJson(res, { ok: true, entries })
+        const t = await listTree(ws, url.searchParams.get('dir') ?? '')
+        return sendJson(res, { ok: true, entries: t.entries, dirs: t.dirs })
+      }
+
+      // 草稿「新建 md 文件」/「新建此文件」：父目录不存在就自动建；已存在 → 400，不覆盖。
+      if (route === '/docraw/new' && method === 'POST') {
+        const body = await readBody(req)
+        const ws = getWorkspace(ctx, String(body.workspaceId ?? ''))
+        if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
+        try {
+          const out = await newDoc(ws, body.path, body.content)
+          return sendJson(res, { ok: true, ...out, created: true })
+        } catch (e) { return sendJson(res, { ok: false, error: String(e?.message ?? e) }, 400) }
+      }
+
+      // 草稿「新建文件夹」：只建目录（空目录也显示在树里）。
+      if (route === '/folder/new' && method === 'POST') {
+        const body = await readBody(req)
+        const ws = getWorkspace(ctx, String(body.workspaceId ?? ''))
+        if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
+        try {
+          const out = await newFolder(ws, body.path)
+          return sendJson(res, { ok: true, ...out })
+        } catch (e) { return sendJson(res, { ok: false, error: String(e?.message ?? e) }, 400) }
       }
 
       if (route === '/thumb' && method === 'GET') {

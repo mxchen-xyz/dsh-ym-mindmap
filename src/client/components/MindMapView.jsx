@@ -63,6 +63,16 @@ export async function loadFilePreview(workspaceId, path) {
   const res = await fetch(`${BASE}/file-preview?workspaceId=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}`)
   return res.json()
 }
+/** 新建本地 .md（POST /docraw/new）。path 相对工作区根；父目录自动建；已存在 → 400。 */
+export async function newDocFile(workspaceId, path, content) {
+  const res = await fetch(`${BASE}/docraw/new`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspaceId, path, content }) })
+  return res.json()
+}
+/** 新建文件夹（POST /folder/new）。 */
+export async function newFolder(workspaceId, path) {
+  const res = await fetch(`${BASE}/folder/new`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspaceId, path }) })
+  return res.json()
+}
 
 export function viewStateOf(map) { return map && map.exists ? 'canvas' : 'empty' }
 
@@ -549,6 +559,21 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       else setFileModal({ path, data: j })
     } catch (e) { setFileModal({ path, error: String(e) }) }
   }
+  // 丢失的文件 → 「＋ 新建此文件」：走 POST /docraw/new（同一个接口），成功后打开编辑页。
+  // 若其实又存在了（400 文件已存在）→ 直接打开它。
+  const createMissingDoc = async (m) => {
+    if (!m || !m.path) return
+    try {
+      const r = await newDocFile(workspaceId, m.path)
+      if (r && r.ok === true) {
+        setMissing(null)
+        setNotice('已新建：' + (r.path || m.path))
+        setDocModal({ path: r.path || m.path, content: `# ${String(m.path).split('/').pop().replace(/\.(md|markdown)$/i, '')}\n`, mode: 'edit' })
+      } else if (r && /已存在/.test(String(r.error ?? ''))) {
+        setMissing(null); openDoc(m.path, m.nodeId)
+      } else setNotice('新建失败：' + ((r && r.error) || '未知错误'))
+    } catch (e) { setNotice('新建失败：' + (e && e.message ? e.message : e)) }
+  }
 
   const onContextMenu = (e) => {
     const nodeEl = e.target.closest('.md-node'); if (!nodeEl) return
@@ -877,6 +902,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     // 本地文档丢失提示
     missing ? h('div', { className: 'mmd-missing', style: { position: 'fixed', left: '50%', top: 40, transform: 'translateX(-50%)', zIndex: 210, display: 'flex', gap: 8, alignItems: 'center', background: 'var(--dsw-alias-bg-overlay)', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2)' } },
       h('span', null, `文件丢失：${missing.path}，是否解除绑定？`),
+      h('button', { className: 'mmd-missing-new', onClick: () => createMissingDoc(missing) }, '＋ 新建此文件'),
       h('button', { onClick: () => { if (missing.nodeId) doUnbindDoc(missing.nodeId); setMissing(null) } }, '解除绑定'),
       h('button', { onClick: () => setMissing(null) }, '取消'),
     ) : null,
@@ -941,22 +967,32 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
 }
 
 // ── 挂文件面板（U5：两列 tab「本地文件 / 在线 URL」+ AI 缩略图 + loading）───────
+// 本地文件 = 可折叠目录树 + 搜索（命中自动展开祖先）+ 新建 md 文件 / 新建文件夹。
 export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, onClose }) {
   const h = React.createElement
   const [tab, setTab] = React.useState('local')
   const [entries, setEntries] = React.useState(null)
+  const [dirs, setDirs] = React.useState([])
   const [q, setQ] = React.useState('')
+  const [collapsed, setCollapsed] = React.useState({})   // { path: true } 折叠着的目录
   const [url, setUrl] = React.useState('')
   const [picked, setPicked] = React.useState('')
   const [loading, setLoading] = React.useState(false)
   const [summary, setSummary] = React.useState(null)   // {title, summary, via}
   const [error, setError] = React.useState('')
-  React.useEffect(() => {
+  const [newOpen, setNewOpen] = React.useState('')      // '' | 'file' | 'folder'
+  const [newPath, setNewPath] = React.useState('')
+  const [newErr, setNewErr] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+
+  const load = () => {
     let alive = true
     fetch(`${BASE}/list?workspaceId=${encodeURIComponent(workspaceId)}`).then((r) => r.json())
-      .then((j) => { if (alive) setEntries(j.entries ?? []) }).catch(() => { if (alive) setEntries([]) })
+      .then((j) => { if (alive) { setEntries(j.entries ?? []); setDirs(j.dirs ?? []) } })
+      .catch(() => { if (alive) { setEntries([]); setDirs([]) } })
     return () => { alive = false }
-  }, [workspaceId])
+  }
+  React.useEffect(load, [workspaceId])
 
   const read = async (payload) => {
     setLoading(true); setSummary(null); setError('')
@@ -977,17 +1013,84 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
     else if (tab === 'url') onPickUrl(url.trim(), meta)
   }
   const tabBtn = (id, label) => h('button', { key: id, className: 'bp-tab' + (tab === id ? ' on' : ''), onClick: () => { setTab(id); setSummary(null); setError('') } }, label)
-  const filtered = (entries ?? []).filter((e) => !q || e.path.toLowerCase().includes(q.toLowerCase()))
+  const toggleDir = (path) => setCollapsed((c) => { const n = { ...c }; if (n[path]) delete n[path]; else n[path] = true; return n })
+
+  // 新建 md 文件 / 新建文件夹：成功后重新拉树，新文件自动读到缩略图（待保存）。
+  const createNew = async () => {
+    const raw = newPath.trim()
+    if (!raw || busy) return
+    setBusy(true); setNewErr('')
+    try {
+      const kind = newOpen  // 'file' | 'folder'
+      const r = await fetch(`${BASE}/${kind === 'folder' ? 'folder/new' : 'docraw/new'}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspaceId, path: raw }) })
+      const j = await r.json()
+      if (!j || j.ok === false) { setNewErr(j?.error || '新建失败'); return }
+      setNewOpen(''); setNewPath(''); setNewErr('')
+      load()                                   // 重新拉树
+      if (kind === 'file') pickLocal(j.path)   // 新文件选中 → 读缩略图 → 「保存并挂到节点」
+    } catch (e) { setNewErr(String(e)) } finally { setBusy(false) }
+  }
+
+  // q 非空：只显示路径命中的文件，祖先目录强制展开（不理会 collapsed）。
+  const ql = q.trim().toLowerCase()
+  const matches = (path) => !ql || path.toLowerCase().includes(ql)
+  const highlight = (name, path) => {
+    if (!ql) return name
+    const i = path.toLowerCase().indexOf(ql)
+    if (i < 0) return name
+    const off = path.length - name.length
+    const s = Math.max(0, i - off), e = Math.min(name.length, i - off + ql.length)
+    if (e <= s) return name
+    return [name.slice(0, s), h('b', { key: 'hl', style: { color: 'var(--dsw-alias-brand-primary)' } }, name.slice(s, e)), name.slice(e)]
+  }
+  // 目录树 → 扁平行 [{type:'dir'|'file', depth, name, path, count, open}]
+  const rows = []
+  const hasMatchIn = (d) => (d.files ?? []).some((f) => matches(f.path)) || (d.children ?? []).some((c) => hasMatchIn(c))
+  const walk = (d, depth) => {
+    const hasMatch = ql ? hasMatchIn(d) : true
+    if (ql && !hasMatch) return
+    const open = ql ? true : !collapsed[d.path]
+    rows.push({ type: 'dir', depth, name: d.name, path: d.path, count: d.count ?? 0, open })
+    if (!open) return
+    for (const c of d.children ?? []) walk(c, depth + 1)
+    for (const f of d.files ?? []) { if (matches(f.path)) rows.push({ type: 'file', depth: depth + 1, name: f.name, path: f.path }) }
+  }
+  for (const d of dirs ?? []) walk(d, 0)
+  const rootFiles = (entries ?? []).filter((e) => !String(e.path).includes('/') && matches(e.path))
+  const totalFiles = (entries ?? []).filter((e) => matches(e.path)).length
+  const totalDirs = (() => { let n = 0; const cnt = (ds) => { for (const d of ds ?? []) { n += 1; cnt(d.children) } }; cnt(dirs); return n })()
+
   return h('div', { className: 'mmd-bindpanel', 'data-mmd-panel': 'doc' },
     h('div', { className: 'bp-hdr' }, '挂文件'),
     h('div', { className: 'bp-tabs' }, tabBtn('local', '本地文件'), tabBtn('url', '在线 URL')),
     tab === 'local'
       ? h('div', { className: 'bp-zone' },
           h('input', { className: 'bp-input', placeholder: '搜索当前工作区的文件…', value: q, onChange: (e) => setQ(e.target.value) }),
-          h('div', { className: 'bp-list' },
+          h('div', { className: 'bp-toolbar' },
+            h('button', { className: 'bp-tbtn' + (newOpen === 'file' ? ' on' : ''), onClick: () => { setNewOpen(newOpen === 'file' ? '' : 'file'); setNewErr(''); setNewPath('') } }, '＋ 新建 md 文件'),
+            h('button', { className: 'bp-tbtn' + (newOpen === 'folder' ? ' on' : ''), onClick: () => { setNewOpen(newOpen === 'folder' ? '' : 'folder'); setNewErr(''); setNewPath('') } }, '＋ 新建文件夹')),
+          newOpen ? h('div', null,
+            h('div', { className: 'bp-inline-new' },
+              h('input', { className: 'bp-input', autoFocus: true, placeholder: newOpen === 'folder' ? '新文件夹名（可带相对路径），如 notes/2026-12' : '相对路径，如 notes/方案.md', value: newPath, onChange: (e) => setNewPath(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') createNew() } }),
+              h('button', { className: 'bp-btn primary', onClick: createNew, disabled: busy || !newPath.trim() }, newOpen === 'folder' ? '创建' : '创建并挂上')),
+            newOpen === 'file' ? h('div', { className: 'bp-hint' }, '📁 会自动建：' + (newPath.includes('/') ? newPath.slice(0, newPath.lastIndexOf('/')) + '/' : '（当前目录）') + '　｜　后缀省略 → 自动补 .md') : null,
+            newErr ? h('div', { className: 'bp-hint err' }, '新建失败：' + newErr) : null) : null,
+          h('div', { className: 'bp-tree' },
             entries === null ? h('div', { className: 'bp-empty' }, '加载中…') : null,
-            filtered.map((e) => h('button', { key: e.path, className: 'bp-row' + (picked === e.path ? ' on' : ''), onClick: () => pickLocal(e.path) }, e.path)),
-            entries !== null && filtered.length === 0 ? h('div', { className: 'bp-empty' }, '这个工作区没有可选文件') : null))
+            rows.map((r) => r.type === 'dir'
+              ? h('div', { key: 'd:' + r.path, className: 'bp-trow bp-tdir', style: { paddingLeft: 6 + r.depth * 16 }, onClick: () => toggleDir(r.path), title: r.path },
+                  h('span', { className: 'bp-tw' }, r.open ? '▾' : '▸'),
+                  h('span', { className: 'bp-ico' }, '📁'),
+                  h('span', { className: 'bp-nm' }, r.name),
+                  h('span', { className: 'bp-cnt' }, String(r.count)))
+              : h('button', { key: 'f:' + r.path, className: 'bp-trow bp-tfile' + (picked === r.path ? ' on' : ''), style: { paddingLeft: 6 + r.depth * 16 + 14 }, onClick: () => pickLocal(r.path), title: r.path },
+                  h('span', { className: 'bp-tw' }), h('span', { className: 'bp-ico' }, '📄'), h('span', { className: 'bp-nm' }, highlight(r.name, r.path)))),
+            rows.length === 0 && rootFiles.length === 0 && entries !== null
+              ? h('div', { className: 'bp-empty' }, ql ? '没有匹配的文件' : '这个工作区还没有文件，可以点「＋ 新建 md 文件」')
+              : null,
+            rootFiles.map((e) => h('button', { key: 'f:' + e.path, className: 'bp-trow bp-tfile' + (picked === e.path ? ' on' : ''), style: { paddingLeft: 20 }, onClick: () => pickLocal(e.path), title: e.path },
+              h('span', { className: 'bp-tw' }), h('span', { className: 'bp-ico' }, '📄'), h('span', { className: 'bp-nm' }, highlight(e.name, e.path))))),
+          h('div', { className: 'bp-treefoot' }, ql ? `命中 ${totalFiles} 个文件` : `共 ${totalFiles} 个文件 · ${totalDirs} 个文件夹`))
       : h('div', { className: 'bp-zone' },
           h('textarea', { className: 'bp-input', placeholder: 'https://…', value: url, onChange: (e) => setUrl(e.target.value), rows: 2 }),
           h('div', { className: 'bp-foot', style: { padding: 0 } }, h('button', { className: 'bp-btn', onClick: readUrl, disabled: loading || !url.trim() }, '读取文档 →'))),

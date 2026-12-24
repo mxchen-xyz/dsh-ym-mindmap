@@ -1,0 +1,246 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-ym-mindmap · 挂文件面板草图（新建文件 + 目录树）</title>
+<style>
+:root{
+  --bg-base:#ffffff; --bg-1:#f7f8fa; --bg-2:#eef0f4; --overlay:#ffffff;
+  --border-1:#e6e8ee; --border-2:#d4d8e2; --brand:#3b6fe0;
+  --label-1:#1b1f27; --label-2:#6b7280;
+  --error:#e5484d; --ok:#22a06b; --warn:#d99a1f;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;background:var(--bg-1);color:var(--label-1);font-size:14px;padding:24px 28px 60px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--label-2);font-size:12.5px;margin-bottom:22px}
+.sec{margin:26px 0 8px;font-size:15px;font-weight:700}
+.sec small{font-weight:400;color:var(--label-2);font-size:12px;margin-left:6px}
+.note{font-size:12.5px;color:var(--label-2);margin:6px 0 12px;line-height:1.7}
+.note b{color:var(--label-1)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+
+/* ---- 面板外壳（设计里 .mmd-bindpanel 的视觉） ---- */
+.panel{width:400px;flex:none;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:4px;font-size:12.5px;position:relative}
+.old .panel{width:340px}
+.phdr{padding:6px 10px 4px;font-size:11.5px;font-weight:600;color:var(--label-2);display:flex;align-items:center}
+.phdr .sp{flex:1}
+.ptabs{display:flex;gap:2px;padding:0 4px 4px}
+.ptab{border:none;background:transparent;color:var(--label-2);padding:5px 10px;border-radius:6px;font:inherit;cursor:pointer}
+.ptab.on{background:var(--bg-2);color:var(--label-1);font-weight:600}
+.zone{padding:0 2px}
+.pinput{width:100%;margin:0 0 4px;padding:6px 10px;border-radius:6px;border:1px solid var(--border-1);background:var(--bg-base);color:var(--label-1);font:inherit;outline:none}
+.pbutton{display:inline-block;border-radius:6px;padding:4px 9px;font-size:12px;border:1px solid var(--border-2);background:var(--bg-base);color:var(--label-1);cursor:pointer}
+.pbutton.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.pbutton:disabled{opacity:.4}
+.pfoot{display:flex;justify-content:flex-end;gap:4px;padding:4px;margin-top:2px}
+.pfoot .sp{flex:1}
+
+/* ---- 现状：平铺列表 ---- */
+.oldlist{max-height:170px;overflow:auto;padding:0 2px}
+.oldrow{display:block;width:100%;border:none;background:transparent;text-align:left;padding:5px 10px;border-radius:6px;color:var(--label-1);font:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oldrow:hover{background:var(--bg-2)}
+.oldempty{padding:8px 10px;color:var(--label-2)}
+
+/* ---- 新：目录树 ---- */
+.toolbar{display:flex;gap:6px;padding:0 2px 4px}
+.toolbar .grow{flex:1}
+.tree{max-height:300px;overflow:auto;padding:0 2px;border:1px solid var(--border-1);border-radius:6px;background:var(--bg-base);margin-bottom:4px}
+.trow{display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:5px;cursor:pointer;white-space:nowrap;user-select:none}
+.trow:hover{background:var(--bg-2)}
+.trow.sel{background:#e8f0ff;font-weight:600}
+.trow.file{padding-left:0}
+.trow .tw{width:14px;text-align:center;color:var(--label-2);font-size:10px;flex:none}
+.trow .ico{width:16px;text-align:center;flex:none}
+.trow .nm{overflow:hidden;text-overflow:ellipsis}
+.trow .cnt{margin-left:auto;color:var(--label-2);font-size:11px;flex:none}
+.trow .newbadge{font-size:10px;background:#e6f6ec;color:var(--ok);border-radius:4px;padding:0 4px;margin-left:4px}
+.depth0{padding-left:6px} .depth1{padding-left:22px} .depth2{padding-left:38px} .depth3{padding-left:54px}
+.tree-foot{display:flex;align-items:center;gap:8px;padding:2px 4px 4px;color:var(--label-2);font-size:11.5px}
+
+/* ---- 新建文件的两个入口 ---- */
+.inline-new{display:flex;gap:4px;padding:4px 2px 0}
+.inline-new input{flex:1;padding:5px 8px;border-radius:6px;border:1px solid var(--border-2);font:inherit;font-size:12px}
+.hint{font-size:11px;color:var(--label-2);padding:0 4px 2px}
+.hint.err{color:var(--error)}
+
+/* ---- 文件丢失条 ---- */
+.missing{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--overlay);border:1px solid var(--border-2);border-radius:8px;padding:8px 12px;font-size:12.5px;box-shadow:0 6px 18px rgba(0,0,0,.12);max-width:460px}
+.missing .what{flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.missing b{color:var(--error)}
+
+/* ---- 流程小图 ---- */
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;margin:8px 0}
+.step{border:1px solid var(--border-2);background:#fff;border-radius:8px;padding:6px 10px}
+.step.act{border-color:var(--brand);color:var(--brand);font-weight:600}
+.arrow{color:var(--label-2)}
+
+/* ---- 变更清单 ---- */
+table{border-collapse:collapse;font-size:12.5px;background:#fff;border:1px solid var(--border-1);border-radius:8px;overflow:hidden}
+td,th{border-bottom:1px solid var(--border-1);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--bg-2);font-weight:600}
+code{background:var(--bg-2);border-radius:4px;padding:0 4px;font-size:12px}
+.legend{font-size:11.5px;color:var(--label-2);margin-top:4px}
+.check{color:var(--ok);font-weight:700}
+</style>
+</head>
+<body>
+
+<h1>挂文件面板 · 草图（新建文件 + 目录树）</h1>
+<div class="sub">静态 HTML 草图，不是真界面；数据是假的。对照 <code>src/client/components/MindMapView.jsx</code> 的 BindDocPanel 画。</div>
+
+<!-- ============ 0 现状 ============ -->
+<div class="sec">0 · 现状（今天的「挂文件 → 本地文件」）<small>只有平铺路径 + 搜索框，没有层级、没有新建</small></div>
+<div class="note">今天：<code>GET /list</code> 递归走完 <code>readdir</code> 直接返回一维 <code>{name, path}</code> 数组（最多 300 条）；前端只是 <code>filtered.map(e =&gt; button(e.path))</code>。文件夹不存在——只有路径字符串长得像目录。</div>
+
+<div class="old row">
+  <div class="panel">
+    <div class="phdr">挂文件</div>
+    <div class="ptabs"><button class="ptab on">本地文件</button><button class="ptab">在线 URL</button></div>
+    <div class="zone">
+      <input class="pinput" placeholder="搜索当前工作区的文件…">
+      <div class="oldlist">
+        <button class="oldrow on">docs/示例文件/示例-报告.pdf</button>
+        <button class="oldrow">docs/示例文件/示例-表格.xlsx</button>
+        <button class="oldrow">docs/示例文件/示例-文档.docx</button>
+        <button class="oldrow">docs/示例文件/示例-图片.png</button>
+        <button class="oldrow">docs/现行-261224.md</button>
+        <button class="oldrow">README.md</button>
+        <button class="oldrow">docs/SOP-dsh-ym-mindmap.md</button>
+        <button class="oldrow">notes/未命名.md</button>
+      </div>
+    </div>
+    <div class="pfoot"><button class="pbutton">取消</button><button class="pbutton primary" disabled>保存并挂到节点</button></div>
+  </div>
+  <div class="note" style="max-width:420px">
+    <p><b>问题 1</b>：文件不存在 → 没有入口。点已挂但被删的文件，只弹「文件丢失：xxx，是否解除绑定？」→ [解除绑定] [取消]，没有「新建这个文件」。</p>
+    <p><b>问题 2</b>：文件不是文件系统，只有一列平铺 path。没有父/子文件夹、不能展开折叠。</p>
+  </div>
+</div>
+
+<!-- ============ 1 目录树 ============ -->
+<div class="sec">1 · 改后：本地文件 = 可折叠目录树<small>/list 返回 dirs + files 树；或前端按 path 聚合（建议后端给树，前端不用猜）</small></div>
+<div class="note">
+  <b>规则</b>：文件夹在前、文件在后，同层按名字排；根目录直接展开。点 <code>▸</code> 展开 / <code>▾</code> 折叠；点文件选中。搜索框输入后只显示命中的文件，<b>并自动展开它们的祖先目录</b>（命中高亮）；清空恢复原树。空目录不显示。<br>
+  后端 <code>GET /list</code> 返回 <code>{ entries:[…], dirs:[{name,path,children:[…]}] }</code>——保留 <code>entries</code> 给旧调用方，不破坏现有测试。
+</div>
+
+<div class="row">
+  <div class="panel">
+    <div class="phdr">挂文件 <span class="sp"></span><span style="font-weight:400">工作区</span></div>
+    <div class="ptabs"><button class="ptab on">本地文件</button><button class="ptab">在线 URL</button></div>
+    <div class="zone">
+      <input class="pinput" placeholder="搜索当前工作区的文件…">
+      <div class="toolbar">
+        <button class="pbutton">＋ 新建 md 文件</button>
+        <button class="pbutton">＋ 新建文件夹</button>
+        <span class="grow"></span>
+      </div>
+      <div class="tree">
+        <div class="trow depth0"><span class="tw">▾</span><span class="ico">📁</span><span class="nm">docs</span><span class="cnt">4</span></div>
+        <div class="trow depth1"><span class="tw">▸</span><span class="ico">📁</span><span class="nm">示例文件</span><span class="cnt">4</span></div>
+        <div class="trow depth1"><span class="tw"></span><span class="ico">📄</span><span class="nm">SOP-dsh-ym-mindmap.md</span></div>
+        <div class="trow depth1 sel"><span class="tw"></span><span class="ico">📄</span><span class="nm">现状-261224.md</span></div>
+        <div class="trow depth0"><span class="tw">▾</span><span class="ico">📁</span><span class="nm">notes</span><span class="cnt">1</span></div>
+        <div class="trow depth1"><span class="tw"></span><span class="ico">📄</span><span class="nm">未命名.md</span></div>
+        <div class="trow depth0"><span class="tw"></span><span class="ico">📄</span><span class="nm">README.md</span></div>
+      </div>
+      <div class="tree-foot">共 7 个文件 · 3 个文件夹　<span style="margin-left:auto">📁 点文件夹展开，📄 点文件选中</span></div>
+    </div>
+    <div class="pfoot"><button class="pbutton">取消</button><button class="pbutton primary" disabled>保存并挂到节点</button></div>
+  </div>
+
+  <div class="note" style="max-width:420px">
+    <p><b>搜索态</b>：输入 <code>报告</code> → 树自动只剩路径命中的文件，祖先 <code>docs / 示例文件</code> 自动展开。</p>
+    <div class="tree" style="max-height:120px;background:#fff">
+      <div class="trow depth0"><span class="tw">▾</span><span class="ico">📁</span><span class="nm">docs</span><span class="cnt">1</span></div>
+      <div class="trow depth1"><span class="tw"></span><span class="ico">📁</span><span class="nm">示例文件</span><span class="cnt">1</span></div>
+      <div class="trow depth2"><span class="tw"></span><span class="ico">📄</span><span class="nm">示例-<b style="color:var(--brand)">报告</b>.pdf</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 2 新建文件 ============ -->
+<div class="sec">2 · 新建文件（两条入口，同一个后端）<small>POST /docraw/new</small></div>
+
+<div class="note">
+  <b>入口 A</b>：目录树上面的「＋ 新建 md 文件」→ 在树顶部弹一行输入框（不跳页）。<br>
+  输入的是<b>相对工作区根的路径</b>：<code>notes/方案.md</code>。父目录不存在就 <code>mkdir -p</code> 自动建；后缀省略时自动补 <code>.md</code>；文件已存在 → 点名报错、不覆盖。<br>
+  成功后：<b>直接挂到当前节点并打开文档编辑页</b>（内容预填一行 <code># 方案</code>）。
+</div>
+
+<div class="row">
+  <div class="panel">
+    <div class="phdr">挂文件</div>
+    <div class="ptabs"><button class="ptab on">本地文件</button><button class="ptab">在线 URL</button></div>
+    <div class="zone">
+      <input class="pinput" placeholder="搜索当前工作区的文件…">
+      <div class="toolbar">
+        <button class="pbutton primary">＋ 新建 md 文件</button>
+        <button class="pbutton">＋ 新建文件夹</button>
+      </div>
+      <div class="inline-new">
+        <input value="notes/方案.md" placeholder="相对路径，如 notes/方案.md">
+        <button class="pbutton primary">创建并挂上</button>
+      </div>
+      <div class="hint">📁 会自动建：<code>notes/</code>　｜　后缀省略 → 自动补 <code>.md</code></div>
+      <div class="tree">
+        <div class="trow depth0"><span class="tw">▾</span><span class="ico">📁</span><span class="nm">docs</span><span class="cnt">4</span></div>
+        <div class="trow depth1"><span class="tw"></span><span class="ico">📄</span><span class="nm">现状-261224.md</span></div>
+        <div class="trow depth0"><span class="tw">▾</span><span class="ico">📁</span><span class="nm">notes</span><span class="cnt">2</span></div>
+        <div class="trow depth1"><span class="tw"></span><span class="ico">📄</span><span class="nm">未命名.md</span></div>
+        <div class="trow depth1" style="background:#e6f6ec"><span class="tw"></span><span class="ico">📄</span><span class="nm">方案.md</span><span class="newbadge">新建</span></div>
+        <div class="trow depth0"><span class="tw"></span><span class="ico">📄</span><span class="nm">README.md</span></div>
+      </div>
+    </div>
+    <div class="pfoot"><button class="pbutton">取消</button><button class="pbutton primary">保存并挂到节点</button></div>
+  </div>
+
+  <div class="note" style="max-width:420px">
+    <p><b>入口 B</b>（文件丢失提示条加一个按钮）：</p>
+    <div class="missing"><span class="what">⚠️ 文件丢失：<b>notes/方案.md</b>，是否解除绑定？</span><button class="pbutton primary">＋ 新建此文件</button><button class="pbutton">解除绑定</button><button class="pbutton">取消</button></div>
+    <p style="margin-top:10px">点「新建此文件」→ 同一个 <code>POST /docraw/new</code>（path 就是丢失的那个）→ 成功就打开编辑页，模型/用户填内容后保存。<b>不覆盖已有文件</b>：若其实又存在了 → 直接打开它。</p>
+    <p><b>后端新路由</b> <code>POST /docraw/new</code>：</p>
+    <ul style="padding-left:18px;margin:4px 0">
+      <li>body <code>{ workspaceId, path, content? }</code></li>
+      <li><code>confine()</code> 限制在工作区内；只允许 <code>.md/.markdown</code>（<code>isDocPath</code>）</li>
+      <li><code>mkdir(dirname, {recursive:true})</code> → <code>writeFile(target, content ?? '# 标题\n', { flag:'wx' })</code>（wx = 已存在就失败，防手滑覆盖）</li>
+      <li>返回 <code>{ ok, path, created:true }</code>；已存在 → <code>{ ok:false, error:'文件已存在' }</code> 400</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ 3 新建文件夹 ============ -->
+<div class="sec">3 · 新建文件夹<small>顺手加的：点一下只建目录（空目录也在树里可见）</small></div>
+<div class="note">目录树里「文件夹」这一层光靠新建文件自动建的路径，只能被动出现。所以加一个「＋ 新建文件夹」：输入名字 → <code>mkdir</code> → 树里出现一行空文件夹（可以接着在里面新建文件）。<br>空目录在树里也显示（和常见文件管理器一致）；<code>POST /docraw/mkdir</code> 或加到 <code>/folder/new</code>。</div>
+<div class="row">
+  <div class="panel">
+    <div class="inline-new">
+      <input value="notes/2026-12" placeholder="新文件夹名（可带相对路径）">
+      <button class="pbutton primary">创建</button>
+    </div>
+    <div class="tree" style="margin-top:6px;max-height:110px">
+      <div class="trow depth0"><span class="tw">▾</span><span class="ico">📁</span><span class="nm">notes</span></div>
+      <div class="trow depth1"><span class="tw">▸</span><span class="ico">📁</span><span class="nm">2026-12</span><span class="cnt">0</span></div>
+    </div>
+  </div>
+  <div class="note" style="max-width:420px">
+    <p><b>可选</b>：如果你只要「新建文件」，新建文件夹可以砍掉（新建文件时在路径里写 <code>a/b.md</code> 会自动建目录）。</p>
+  </div>
+</div>
+
+<!-- ============ 4 改动清单 ============ -->
+<div class="sec">4 · 要实现的话动哪些地方</div>
+<table>
+  <tr><th>位置</th><th>改什么</th></tr>
+  <tr><td><code>src/host/docs.js</code></td><td>新增 <code>newDoc(workspace, path, content)</code>（confine + isDocPath + mkdir -p + writeFile wx）、<code>newFolder</code>；<code>listDocs</code> 顺带返回 <code>dirs</code> 树（或新 <code>listTree</code>）</td></tr>
+  <tr><td><code>src/host/routes.js</code></td><td>新增 <code>POST /docraw/new</code>、<code>POST /folder/new</code>；<code>/list</code> 响应加 <code>dirs</code></td></tr>
+  <tr><td><code>src/client/components/MindMapView.jsx</code></td><td><code>BindDocPanel</code> 改目录树 + 搜索自动展开 + 新建行；<code>missing</code> 提示条加「＋ 新建此文件」；新增 <code>newDoc()</code> fetch 封装</td></tr>
+  <tr><td><code>src/client/styles/preview-port.css</code></td><td><code>.bp-tree / .bp-trow / .bp-tw / .bp-cnt</code> 等（沿用现有 token，深浅色自动跟）</td></tr>
+  <tr><td>测试</td><td><code>tests/routes.test.cjs</code> 补 newDoc 成功/已存在/越界/非 md；<code>listDocs</code> 树断言</td></tr>
+</table>
+
+<div class="legend" style="margin-top:14px">图例：📁 文件夹 · 📄 md · 📊 xlsx · 📕 pdf · 📝 docx · 🖼️ 图片　｜　这是草图，未写实现代码。</div>
+</body>
+</html>
