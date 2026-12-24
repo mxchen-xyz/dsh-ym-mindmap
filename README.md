@@ -95,6 +95,12 @@ dsh-ym-mindmap/
 
 **界面效果预览** → [preview/dsh-ym-mindmap-preview.html](./preview/dsh-ym-mindmap-preview.html)（HTML mock，双击浏览器打开）· 说明 [preview/README.md](./preview/README.md)
 
+## 仓库（git）
+
+- `.gitignore`：忽略 `.dsh/`（工作区导图数据，运行时生成）、`node_modules/`、`dist/`、`*.log`
+- `.workflow-lite/runs/` 的运行记录**随仓库提交**（`.workflow-lite/.gitignore` 原本是 `*`，已改为不忽略）
+- 提交按功能拆（`git log --oneline`）：`chore` 骨架 → `feat(host)` → `feat(client)` → `feat(editing)` → `feat(session)` → `feat(map)` → `feat(file)` → `feat(export)` → `feat(tools)` → `docs` → `feat(workflow)` → `chore(build)`
+
 ## 上级目录
 
 - `../_mindmap_research/` — 两个上游仓的本地克隆（调研用）
