@@ -2,7 +2,7 @@
 
 > DSH（DeepSeek Harness）Web 插件：**工作区级思维导图** —— 一个工作区一张图，节点可挂**文档**（本地 md / 在线 URL，缩略图）、**会话**（状态点，点击打开）、**子思维导图**（缩略图 + 模型总结，点击前往）。
 >
-> **版本 1.0.1（2026-12-24）：挂文件面板支持目录树 + 直接新建 md 文件 / 文件夹；新增「新建子导图」。**
+> **版本 1.0.2（2026-12-25）：txt 文件节点、新建 Word / Excel / 纯文本 txt（4 类型 popover）、Word/Excel 预览乱码修复、csv 预览；缩放按钮挪到 ⟳ 旁。**
 
 ## 界面预览
 
@@ -64,12 +64,12 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.0.1**（2026-12-24 发布） |
+| 版本 | **1.0.2**（2026-12-25 发布） |
 | 插件名 | **`dsh-ym-mindmap`**（2026-12-23 用户选定；前缀沿用 `dsh-ym-voice-assistant` 的命名习惯） |
 | 设计稿 | ✅ **已定稿（v5 最终版）** |
 | 实现 | ✅ 代码已写（`src/host` / `src/client` / `lib/client.js` / `tests`） |
 | 安装 | ✅ desktop profile · `include:dsh-ym-mindmap` · link → 仓库根 · `fiberPhase: active` |
-| 验证 | ✅ `conversation.view` occupants 含 `mindmap order 5 active`；host 工具 16 个；`node tests/run-all.cjs` 14 个文件全过 |
+| 验证 | ✅ `conversation.view` occupants 含 `mindmap order 5 active`；host 工具 16 个；`node tests/run-all.cjs` 16 个文件全过 |
 | 现状 | [docs/现状-261224.md](./docs/现状-261224.md) |
 | 目标 DSH | `0.3.0-rc.4`（本机运行版本） |
 
@@ -104,7 +104,7 @@ dsh-ym-mindmap/
 │   └── shared/{constants,types,filekinds}.js
 ├── locale/{zh,en}.json
 ├── lib/client.js                          ← 构建产物（node build.mjs）
-├── tests/                                 ← 14 个 *.test.cjs + run-all.cjs
+├── tests/                                 ← 16 个 *.test.cjs + run-all.cjs
 ├── docs/
 │   ├── README.md · 00-上下文总览.md · 现状-261224.md · SOP-dsh-ym-mindmap.md
 │   ├── 运维-安装与排障.md · 复盘-从对话生成-261224.md · 目录规范-dsh-ym-mindmap.md
