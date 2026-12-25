@@ -1,0 +1,148 @@
+# workflow-lite 运行状态（字段含义见 skill workflow-run-state）。
+# 由插件维护：模型用 workflow_lite 的 state 动作改，用户在画布上改。不要直接编辑这个文件。
+
+version: 1
+instance: 20261224-224546-c6f5
+workflow: SpecKit-规格驱动
+plan: 6e7df85c
+graph: C:\Users\mxche\.dsh\workflow-lite\runs\20261224-224546-c6f5\graph.json
+mode: auto
+status: done
+updatedAt: 2026-12-24T23:03:13.550+08:00
+note: SpecKit-规格驱动 全部 7 步走完（analyze 第 2 轮 pass → deliver）
+nodes:
+  specify:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T22:46:42.435+08:00
+    finishedAt: 2026-12-24T22:53:17.661+08:00
+    by: self
+    summary: 写出 spec.md（16 行）：分享▾菜单、上传腾讯文档弹窗状态机、真实 aipage 上传链路、测试/验收；3 个疑点已问用户确认并记入 gap-backlog §B。
+    outputs:
+      - .workflow-lite/runs/20261224-224546-c6f5/out/spec.md
+  plan:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T22:53:48.651+08:00
+    finishedAt: 2026-12-24T22:53:50.408+08:00
+    by: self
+    summary: plan.md（24 行）：分享▾ 菜单+上传弹窗状态机；host 新增 /share-capability 与 /share-tencent-docs + tencentDocsShare.js；复用 buildExportZip；验证走 build+test+重载+occupant。
+    outputs:
+      - .workflow-lite/runs/20261224-224546-c6f5/out/plan.md
+  tasks:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T22:53:52.295+08:00
+    finishedAt: 2026-12-24T22:54:06.889+08:00
+    by: self
+    summary: tasks.md（33 行）：18 条任务分 4 阶段（A host 上传链路 6 / B 分享菜单 4 / C 上传弹窗 4 / D 测试验收 4），已建 timeline 组+叶子。
+    outputs:
+      - .workflow-lite/runs/20261224-224546-c6f5/out/tasks.md
+  implement:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T22:54:11.024+08:00
+    finishedAt: 2026-12-24T22:59:56.019+08:00
+    by: self
+    summary: 18/18 任务完成：tencentDocsShare.js（zip 解压/aipage/MCP 4 步）、/share-capability + /share-tencent-docs 路由、MindMapView 分享▾菜单+上传弹窗、样式、tests/share.test.cjs。17 测试全过；build + set_plugin 重载 applied；occupant mindmap order 5 active。
+    outputs:
+      - .workflow-lite/runs/20261224-224546-c6f5/out/implementation.md
+  analyze:
+    status: done
+    round: 2
+    startedAt: 2026-12-24T23:02:41.422+08:00
+    finishedAt: 2026-12-24T23:03:01.028+08:00
+    by: self
+    verdict: pass
+    summary: "第 2 轮 analyze：G-02 已收敛（vendor aipage_pack + 真打包验证）；FR-1~FR-16 全覆盖有证据；17 测试全过；无差距。VERDICT: pass → deliver。"
+    outputs:
+      - .workflow-lite/runs/20261224-224546-c6f5/out/analyze.md
+  converge:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T23:00:37.171+08:00
+    finishedAt: 2026-12-24T23:02:39.572+08:00
+    by: self
+    summary: G-02 已修：vendor 官方 aipage_pack.cjs + packAipage 默认用它 + parseAipageOutput 兼容 AIPAGE_* 输出；真打 .aipage 验证通过。G-01/G-03 记录备查。17 测试全过，build+reload applied。
+    outputs:
+      - .workflow-lite/runs/20261224-224546-c6f5/out/fix-notes.md
+  deliver:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T23:03:05.611+08:00
+    finishedAt: 2026-12-24T23:03:11.387+08:00
+    by: self
+    summary: 交付摘要 delivery.md：分享▾菜单+上传腾讯文档弹窗、tencentDocsShare + 2 路由 + vendor aipage_pack、17 测试全过、build+重载 occupant active。
+    outputs:
+      - .workflow-lite/runs/20261224-224546-c6f5/out/delivery.md
+log:
+  - at: 2026-12-24T22:46:42.435+08:00
+    event: start
+  - at: 2026-12-24T22:46:42.435+08:00
+    node: specify
+    event: start
+    round: 1
+  - at: 2026-12-24T22:53:17.661+08:00
+    node: specify
+    event: done
+    round: 1
+  - at: 2026-12-24T22:53:48.651+08:00
+    node: plan
+    event: start
+    round: 1
+  - at: 2026-12-24T22:53:50.408+08:00
+    node: plan
+    event: done
+    round: 1
+  - at: 2026-12-24T22:53:52.295+08:00
+    node: tasks
+    event: start
+    round: 1
+  - at: 2026-12-24T22:54:06.889+08:00
+    node: tasks
+    event: done
+    round: 1
+  - at: 2026-12-24T22:54:11.024+08:00
+    node: implement
+    event: start
+    round: 1
+  - at: 2026-12-24T22:59:56.019+08:00
+    node: implement
+    event: done
+    round: 1
+  - at: 2026-12-24T23:00:00.574+08:00
+    node: analyze
+    event: start
+    round: 1
+  - at: 2026-12-24T23:00:32.845+08:00
+    node: analyze
+    event: done
+    round: 1
+    verdict: fail
+  - at: 2026-12-24T23:00:37.171+08:00
+    node: converge
+    event: start
+    round: 1
+  - at: 2026-12-24T23:02:39.572+08:00
+    node: converge
+    event: done
+    round: 1
+  - at: 2026-12-24T23:02:41.422+08:00
+    node: analyze
+    event: start
+    round: 2
+  - at: 2026-12-24T23:03:01.028+08:00
+    node: analyze
+    event: done
+    round: 2
+    verdict: pass
+  - at: 2026-12-24T23:03:05.611+08:00
+    node: deliver
+    event: start
+    round: 1
+  - at: 2026-12-24T23:03:11.387+08:00
+    node: deliver
+    event: done
+    round: 1
+  - at: 2026-12-24T23:03:11.387+08:00
+    event: done

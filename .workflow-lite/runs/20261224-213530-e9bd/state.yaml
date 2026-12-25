@@ -1,0 +1,157 @@
+# workflow-lite 运行状态（字段含义见 skill workflow-run-state）。
+# 由插件维护：模型用 workflow_lite 的 state 动作改，用户在画布上改。不要直接编辑这个文件。
+
+version: 1
+instance: 20261224-213530-e9bd
+workflow: SpecKit-规格驱动
+plan: 7ab6809c
+graph: C:\Users\mxche\.dsh\workflow-lite\runs\20261224-213530-e9bd\graph.json
+mode: auto
+status: done
+updatedAt: 2026-12-24T22:05:22.907+08:00
+note: SpecKit-规格驱动 全部 7 步走完（analyze 第 2 轮 pass → deliver）
+nodes:
+  specify:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T21:35:38.029+08:00
+    finishedAt: 2026-12-24T21:37:46.947+08:00
+    by: self
+    summary: 写出 spec.md（60 行）：12 条 FR + 5 条 NFR + 不做的事；3 个关键疑点已问用户确认并记入 gap-backlog §B。
+    outputs:
+      - .workflow-lite/runs/20261224-213530-e9bd/out/spec.md
+  plan:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T21:37:48.500+08:00
+    finishedAt: 2026-12-24T21:38:11.785+08:00
+    by: self
+    summary: plan.md 51 行：选型（filekinds 收口 / file-preview text 分支 / python 模板 / DSH 浮窗）、6 个改动文件、验证方式与测试注意。
+    outputs:
+      - .workflow-lite/runs/20261224-213530-e9bd/out/plan.md
+  tasks:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T21:38:11.785+08:00
+    finishedAt: 2026-12-24T21:38:22.671+08:00
+    by: self
+    summary: tasks.md 51 行：14 条任务，5 个阶段（A 共享类型 / B 服务端 / C 客户端新建 / D 浮窗 / E 测试构建）。
+    outputs:
+      - .workflow-lite/runs/20261224-213530-e9bd/out/tasks.md
+  implement:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T21:38:22.671+08:00
+    finishedAt: 2026-12-24T21:45:03.209+08:00
+    by: self
+    summary: 14/14 任务完成：filekinds text、file-preview text 分支、newBlankOffice、newDoc 4 后缀分派、4 类型 popover、DSH 浮窗、FilePreviewModal text；15 个测试全过；build + 重载 + occupant 验收通过。
+    outputs:
+      - .workflow-lite/runs/20261224-213530-e9bd/out/implementation.md
+  analyze:
+    status: done
+    round: 2
+    startedAt: 2026-12-24T21:46:32.615+08:00
+    finishedAt: 2026-12-24T21:46:51.745+08:00
+    by: self
+    verdict: pass
+    summary: "第 2 轮 analyze：G-01 已收敛（TXT 徽标实测），12 条 FR 全有证据、无差距；VERDICT: pass。"
+    outputs:
+      - .workflow-lite/runs/20261224-213530-e9bd/out/analyze.md
+  converge:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T21:45:48.681+08:00
+    finishedAt: 2026-12-24T21:46:30.575+08:00
+    by: self
+    summary: G-01 已收敛：mindmapModel nodeHtml 对 text 用 TXT 徽标/预览文案；build 311546；15 测试全绿；set_plugin 重载 applied；occupant 仍 active。
+    outputs:
+      - .workflow-lite/runs/20261224-213530-e9bd/out/fix-notes.md
+  deliver:
+    status: done
+    round: 1
+    startedAt: 2026-12-24T21:46:56.177+08:00
+    finishedAt: 2026-12-24T21:47:01.938+08:00
+    by: self
+    summary: delivery.md 已写：交付摘要（做了什么 / 改动 / 验证 / 遗留 / 建议提交信息）。
+    outputs:
+      - .workflow-lite/runs/20261224-213530-e9bd/out/delivery.md
+log:
+  - at: 2026-12-24T21:35:38.029+08:00
+    event: start
+  - at: 2026-12-24T21:35:38.029+08:00
+    node: specify
+    event: start
+    round: 1
+  - at: 2026-12-24T21:37:46.947+08:00
+    node: specify
+    event: done
+    round: 1
+  - at: 2026-12-24T21:37:48.500+08:00
+    node: plan
+    event: start
+    round: 1
+  - at: 2026-12-24T21:38:11.785+08:00
+    node: plan
+    event: done
+    round: 1
+  - at: 2026-12-24T21:38:11.785+08:00
+    node: tasks
+    event: start
+    round: 1
+  - at: 2026-12-24T21:38:22.671+08:00
+    node: tasks
+    event: done
+    round: 1
+  - at: 2026-12-24T21:38:22.671+08:00
+    node: implement
+    event: start
+    round: 1
+  - at: 2026-12-24T21:45:03.209+08:00
+    node: implement
+    event: done
+    round: 1
+  - at: 2026-12-24T21:45:07.563+08:00
+    node: analyze
+    event: start
+    round: 1
+  - at: 2026-12-24T21:45:48.681+08:00
+    node: analyze
+    event: done
+    round: 1
+    verdict: fail
+  - at: 2026-12-24T21:45:48.681+08:00
+    node: converge
+    event: start
+    round: 1
+  - at: 2026-12-24T21:46:30.575+08:00
+    node: converge
+    event: done
+    round: 1
+  - at: 2026-12-24T21:46:32.615+08:00
+    node: analyze
+    event: start
+    round: 2
+  - at: 2026-12-24T21:46:51.745+08:00
+    node: analyze
+    event: done
+    round: 2
+    verdict: pass
+  - at: 2026-12-24T21:46:56.177+08:00
+    node: deliver
+    event: start
+    round: 1
+  - at: 2026-12-24T21:47:01.938+08:00
+    node: deliver
+    event: done
+    round: 1
+  - at: 2026-12-24T21:47:01.938+08:00
+    event: done
+  - at: 2026-12-24T21:59:00.118+08:00
+    event: note
+    detail: 用户反馈浮窗位置大小不对（380×300 左上角）→ 修复 openFileFloat：TabRecord 无 address（用 contentId）+ float() 只对 dock tab 生效（先 openResource 不带 destination 再 float 860×640 居中）。build 311422、15 测试全绿、set_plugin applied。
+  - at: 2026-12-24T22:02:21.127+08:00
+    event: note
+    detail: "用户要求：文档链接跳转改为右侧展开、用 DSH 内置浏览器打开 → 新增 openDocUrl（sidebarRight.openTab('browser', { params: { url } })），两处 window.open 调用替换，菜单文案「🌐 在右侧浏览器打开」；build 311694，15 测试全绿，set_plugin applied。"
+  - at: 2026-12-24T22:05:22.907+08:00
+    event: note
+    detail: 导出 HTML 同步：exportHtml tryReadDoc 加 text 分支；exportViewer showFile 加 text <pre> 分支；exportViewer URL doc 点击 window.open；新增 tests/export-text.test.cjs（16 文件全绿）；set_plugin applied。

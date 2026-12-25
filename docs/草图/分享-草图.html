@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-ym-mindmap · 草图：分享（导出 HTML / 上传腾讯文档 → 分享链接）+ 流程说明</title>
+<style>
+:root{
+  --bg-base:#ffffff; --bg-1:#f7f8fa; --bg-2:#eef0f4; --overlay:#ffffff;
+  --border-1:#e6e8ee; --border-2:#d4d8e2; --brand:#3b6fe0;
+  --label-1:#1b1f27; --label-2:#6b7280;
+  --error:#e5484d; --ok:#22a06b; --warn:#d99a1f;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;background:var(--bg-1);color:var(--label-1);font-size:14px;padding:24px 28px 60px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--label-2);font-size:12.5px;margin-bottom:22px}
+.sec{margin:26px 0 8px;font-size:15px;font-weight:700}
+.sec small{font-weight:400;color:var(--label-2);font-size:12px;margin-left:6px}
+.note{font-size:12.5px;color:var(--label-2);margin:6px 0 12px;line-height:1.7;max-width:860px}
+.note b{color:var(--label-1)}
+code{background:var(--bg-2);border-radius:4px;padding:0 4px;font-size:12px}
+table{border-collapse:collapse;font-size:12.5px;background:#fff;border:1px solid var(--border-1)}
+td,th{border-bottom:1px solid var(--border-1);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--bg-2)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+
+/* ---- 右上角分享按钮（画布 .exportdock 位置） ---- */
+.sharebtn{border:1px solid var(--border-2);background:#fff;border-radius:7px;padding:6px 12px;font-size:12px;color:var(--label-1);cursor:pointer}
+.sharebtn:hover{background:var(--bg-2)}
+.sharemenu{width:220px;border:1px solid var(--border-2);border-radius:8px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px;font-size:12.5px}
+.sharemenu .sm-h{font-size:11px;color:var(--label-2);padding:4px 8px 2px}
+.sharemenu .sm-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;width:100%;border:none;background:transparent;text-align:left;font:inherit;color:var(--label-1);cursor:pointer}
+.sharemenu .sm-row:hover{background:var(--bg-2)}
+.sharemenu .sm-row .ico{width:18px;text-align:center}
+.sharemenu .sm-row .d{display:block;font-size:11px;color:var(--label-2);margin-top:1px}
+.sharemenu .sm-row.disabled{opacity:.45;cursor:not-allowed}
+.sharemenu .sm-row.disabled:hover{background:transparent}
+.sharemenu .sm-tip{font-size:10.5px;color:var(--label-2);border:1px solid var(--border-1);border-radius:6px;background:#fff;padding:2px 6px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.10)}
+.sharemenu .sm-rowwrap{display:flex;align-items:center;gap:6px}
+.sharemenu .sm-sep{height:1px;background:var(--border-1);margin:4px 6px}
+
+/* ---- 上传腾讯文档弹窗 ---- */
+.shmodal{width:480px;border:1px solid var(--border-2);border-radius:12px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.22);overflow:hidden}
+.sh-hdr{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border-1)}
+.sh-hdr .t{font-weight:600;font-size:14px}
+.sh-hdr .sp{flex:1}
+.sh-hdr button{border:none;background:transparent;font-size:14px;cursor:pointer}
+.sh-body{padding:14px 18px;font-size:12.5px;line-height:1.7}
+.sh-foot{padding:8px 16px;border-top:1px solid var(--border-1);font-size:11.5px;color:var(--label-2);display:flex;justify-content:flex-end;gap:6px}
+.sh-btn{border:1px solid var(--border-2);background:#fff;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer}
+.sh-btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.sh-btn:disabled{opacity:.4;cursor:default}
+
+.prog{height:8px;border-radius:999px;background:var(--bg-2);overflow:hidden;margin:8px 0 4px}
+.prog > i{display:block;height:100%;background:var(--brand);border-radius:999px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--label-2);margin-top:6px}
+.steps span{border:1px solid var(--border-1);border-radius:999px;padding:1px 8px}
+.steps span.on{border-color:var(--brand);color:var(--brand);font-weight:600}
+.steps span.done{color:var(--ok);border-color:#a8dfc2}
+.linkbox{display:flex;gap:6px;align-items:center;border:1px solid var(--border-2);border-radius:6px;padding:5px 8px;background:var(--bg-1);font-family:Consolas,monospace;font-size:12px;word-break:break-all}
+.linkbox .lk{flex:1;color:#2f6bd0}
+.okdot{color:var(--ok);font-weight:700}
+.errtxt{color:var(--error)}
+
+/* ---- 流程说明 ---- */
+.flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;margin:8px 0}
+.step{border:1px solid var(--border-2);background:#fff;border-radius:8px;padding:6px 10px}
+.step.act{border-color:var(--brand);color:var(--brand);font-weight:600}
+.arrow{color:var(--label-2)}
+.tree{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.65;background:#fff;border:1px solid var(--border-1);border-radius:8px;padding:10px 14px;white-space:pre;overflow:auto;max-width:860px}
+.tag{font-size:10.5px;border:1px solid var(--border-2);border-radius:999px;padding:1px 8px;color:var(--label-2)}
+.tag.ok{color:var(--ok);border-color:#a8dfc2}
+.tag.warn{color:var(--warn);border-color:#e6c877}
+</style>
+</head>
+<body>
+
+<h1>草图 · 分享（导出 HTML / 上传腾讯文档拿分享链接）+ 流程说明</h1>
+<div class="sub">静态 HTML 草图，不是真界面。对应 <code>MindMapView.jsx</code> 的 exportdock（右上角「导出 HTML」按钮）、<code>src/host/exportHtml.js</code> 的 buildExportZip、<code>src/host/routes.js</code> 的 /export-zip。</div>
+
+<!-- ========== 1. 现在 ========== -->
+<div class="sec">1 · 现在：右上角只有一个「导出 HTML」按钮<small>点了直接下载 zip</small></div>
+<div class="note">
+  画布右上角 <code>.exportdock</code> 只有一个按钮：<b>导出 HTML</b> → 直接开始打包下载 zip（带「导出中 45% …」进度文字）。
+  <b>要改成：</b>这一个按钮变成 <b>「分享 ▾」</b>，点开是一个下拉菜单，两种分享方式：
+  <b>① 导出 HTML</b>（原来的行为，保留）；<b>② 上传腾讯文档</b>（新）。
+</div>
+
+<div class="row">
+  <div>
+    <div class="note" style="margin-top:0">现在（旧）</div>
+    <button class="sharebtn" style="cursor:default">导出 HTML</button>
+  </div>
+  <div>
+    <div class="note" style="margin-top:0">改成「分享」</div>
+    <button class="sharebtn">分享 ▾</button>
+  </div>
+</div>
+
+<!-- ========== 2. 分享菜单 ========== -->
+<div class="sec">2 · 点「分享 ▾」→ 展开两种分享方式<small>下拉菜单，贴按钮左对齐</small></div>
+<div class="row">
+  <div class="sharemenu">
+    <div class="sm-h">分享这张导图</div>
+    <button class="sm-row"><span class="ico">⬇️</span><span>导出 HTML<span class="d">下载只读 HTML 工程（zip）</span></span></button>
+    <div class="sm-sep"></div>
+    <button class="sm-row"><span class="ico">☁️</span><span>上传腾讯文档<span class="d">上传后得到分享链接</span></span></button>
+  </div>
+  <div class="sharemenu" style="width:290px">
+    <div class="sm-h">分享这张导图 · 腾讯文档未安装时</div>
+    <button class="sm-row"><span class="ico">⬇️</span><span>导出 HTML<span class="d">下载只读 HTML 工程（zip）</span></span></button>
+    <div class="sm-sep"></div>
+    <div class="sm-rowwrap">
+      <button class="sm-row disabled" disabled title="连接器未安装"><span class="ico">☁️</span><span>上传腾讯文档<span class="d">上传后得到分享链接</span></span></button>
+      <span class="sm-tip">⚠︎ 鼠标悬停 → 连接器未安装</span>
+    </div>
+  </div>
+  <div class="note" style="max-width:520px">
+    - 菜单两项：<b>导出 HTML</b>（原 startExport 逻辑，一行不改） / <b>上传腾讯文档</b>（新）。<br>
+    - 点「导出 HTML」→ 与现在完全一样：进度文字 → 下载 <code>dsh-ym-mindmap-export-YYYY-MM-DD.zip</code>。<br>
+    - 点「上传腾讯文档」→ 关菜单，弹「上传腾讯文档」弹窗（见 §3）。<br>
+    - 点别处 / Esc 关菜单。<br>
+    - <b>腾讯文档 connector 未安装时</b>：「上传腾讯文档」这一项<b>置灰不可点</b>（disabled），<b>旁边有个小提示（ⓘ/⚠ 图标）</b>，<b>鼠标放上去 tooltip 显示「连接器未安装」</b>。装了但没授权 → 可点，进弹窗后提示去授权（连接腾讯文档）。<br>
+    - 判定：<code>connectors</code> 列表里有没有 <code>tencent-docs</code>（或 <code>mcpManager</code> 里有没有 <code>tencent-docs</code> 服务器）。
+  </div>
+</div>
+
+<!-- ========== 3. 上传弹窗 ========== -->
+<div class="sec">3 · 上传腾讯文档：弹窗 + 进度条 → 成功后给链接可复制<small>三步：准备 → 上传 → 完成</small></div>
+<div class="row">
+  <!-- 3.1 上传中 -->
+  <div class="shmodal">
+    <div class="sh-hdr"><span>☁️</span><span class="t">上传腾讯文档</span><span class="sp"></span><button>✕</button></div>
+    <div class="sh-body">
+      <div><b>正在上传「RAG面试突击思维导图」…</b></div>
+      <div class="prog"><i style="width:42%"></i></div>
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--label-2)"><span>打包成 .aipage → 上传 → 导入中</span><span>42%</span></div>
+      <div class="steps">
+        <span class="done">1 打包 .aipage</span>
+        <span class="act">2 上传 COS</span>
+        <span>3 导入腾讯文档</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3.2 完成 -->
+  <div class="shmodal">
+    <div class="sh-hdr"><span>☁️</span><span class="t">上传腾讯文档</span><span class="sp"></span><button>✕</button></div>
+    <div class="sh-body">
+      <div class="okdot">✅ 上传成功，已生成分享链接：</div>
+      <div class="linkbox"><span class="lk">https://docs.qq.com/aio/DXxx…</span><button class="sh-btn primary">复制链接</button></div>
+      <div style="font-size:11.5px;color:var(--label-2);margin-top:6px">点「复制链接」→ 提示「已复制」；把链接发给别人即可查看</div>
+    </div>
+    <div class="sh-foot"><button class="sh-btn">关闭</button><button class="sh-btn">打开链接</button></div>
+  </div>
+</div>
+<div class="note" style="margin-top:10px">
+  <b>弹窗状态机</b>（<code>shareModal</code>）：<code>idle → packing → uploading → importing → done | error</code>。<br>
+  - <b>进度条</b>：<code>shareState.pct</code>（0–100）+ <code>text</code>（「打包中…」「上传中…」「导入中…」）。各阶段按真实回调推进；
+    拿不到真实进度时按阶段给个假进度（同 startExport 的 setInterval 做法）。<br>
+  - <b>完成</b>：显示 <code>file_url</code> 链接 + <b>复制链接</b> 按钮（<code>navigator.clipboard.writeText</code>，失败退回 <code>document.execCommand('copy')</code> 或让用户手选）。
+    再给「打开链接」（<code>window.open</code>）。<br>
+  - <b>失败</b>：<code class="errtxt">上传失败：原因</code> + 「重试」按钮（回到上一步）；不静默吞掉。<br>
+  - 弹窗可关闭；关闭后中止轮询（不再 setState）。
+</div>
+
+<!-- ========== 4. 流程说明：导出包长什么样，符不符合 aipage ========== -->
+<div class="sec">4 · 流程说明：导出 HTML 包的结构，和 aipage 上云要求对得上吗？</div>
+
+<div class="note">
+  <b>导出包（zip）解压后的结构</b>（<code>buildExportZip</code> 的 entries；大小以 1 张图为例）：
+</div>
+<div class="tree">dsh-ym-mindmap-export-2026-12-24.zip
+├── index.html              主页（引用 assets/app.css、data/page-0.js、assets/app.js）
+├── maps/&lt;mapId&gt;.html      子导图页（相对路径 ../assets/…；有子导图才有）
+├── sessions/&lt;sid&gt;.html    会话页（只读聊天）
+├── data/page-0.js           window.__MMD_PAGE__ = {kind:'map', tree, docs, …}
+├── data/session-&lt;sid&gt;.js   会话数据
+├── files/&lt;n&gt;-&lt;name&gt;         图片 / PDF 原样字节（image、pdf 的引用）
+├── assets/app.js  app.css   viewer 的 JS / CSS（同一份预览截图样式）
+├── manifest.json
+└── README.txt</div>
+
+<div class="note">
+  <b>aipage 上云（本地 HTML 一键上云）要求</b> —— 腾讯文档 skill 的 <code>aipage_pack.js</code>：
+  <br>· <b>单文件模式</b> <code>--html &lt;file&gt;</code>：一个 html 文件。
+  <br>· <b>目录模式</b> <code>--dir &lt;dir&gt;</code>：目录里要有 <code>index.html</code>（或唯一一个 *.html），其它资源用相对路径引用。
+</div>
+
+<table style="max-width:1000px">
+  <tr><th>aipage 要求</th><th>我们的导出包</th><th>符合？</th></tr>
+  <tr><td>目录里要有 <code>index.html</code></td><td>有 <code>index.html</code>（入口）</td><td><span class="tag ok">符合</span></td></tr>
+  <tr><td>资源用相对路径</td><td>主页 <code>assets/app.css</code>、<code>data/page-0.js</code>；子页 <code>../assets/…</code></td><td><span class="tag ok">符合</span></td></tr>
+  <tr><td>目录含子目录 / 附属资源</td><td>assets/ data/ files/ maps/ sessions/（≤5 层）</td><td><span class="tag ok">目录模式支持</span></td></tr>
+  <tr><td>不能自己 zip 改名</td><td>必须跑 <code>aipage_pack.js --dir</code> 打 <code>.aipage</code>（不能直接把 export zip 当 aipage）</td><td><span class="tag warn">要重打包</span></td></tr>
+  <tr><td>多个 *.html（子导图/会话页）</td><td>index.html 在 → 目录模式接受（文档写「有 index.html，或唯一 *.html」）</td><td><span class="tag ok">符合</span></td></tr>
+  <tr><td>有无外链 / 需要联网</td><td>纯静态、无外链（只读 HTML 工程）</td><td><span class="tag ok">符合</span></td></tr>
+</table>
+
+<div class="note" style="margin-top:8px">
+  <b>结论</b>：导出包「解压后的目录」就是 aipage 目录模式要的样子（有 index.html + 相对资源）。
+  但<b>不能把导出 zip 直接当 .aipage 上传</b>——必须解压后用 <code>aipage_pack.js --dir</code> 打 .aipage。
+</div>
+
+<!-- ========== 5. 上传流程 ========== -->
+<div class="sec">5 · 上传腾讯文档的完整流程（后台做什么）<small>腾讯文档 MCP 的 4 步上云链路</small></div>
+<div class="flow">
+  <span class="step act">1 打包 .aipage</span><span class="arrow">→</span>
+  <span class="step">2 manage.pre_import</span><span class="arrow">→</span>
+  <span class="step">3 PUT upload_url</span><span class="arrow">→</span>
+  <span class="step">4 manage.async_import</span><span class="arrow">→</span>
+  <span class="step">5 import_progress 轮询</span><span class="arrow">→</span>
+  <span class="step">6 file_url 分享链接</span>
+</div>
+<table style="max-width:1050px">
+  <tr><th>步</th><th>做什么</th><th>入/出</th></tr>
+  <tr><td>0</td><td>前端 POST <code>/export-zip</code> 拿 zip（原样，同一个函数 <code>buildExportZip</code>）→ 服务端解压到临时目录</td><td>zip Buffer → 目录路径</td></tr>
+  <tr><td>1</td><td><code>aipage_pack.js --dir &lt;dir&gt; --title "…"</code> → 产出 .aipage</td><td>输出 AIPAGE_PATH / SIZE / MD5</td></tr>
+  <tr><td>2</td><td>MCP 工具 <code>manage.pre_import</code>：{file_name,file_size,file_md5}</td><td>回 upload_url / file_key / task_id</td></tr>
+  <tr><td>3</td><td>HTTP PUT upload_url（Content-Type: application/octet-stream，body=.aipage 二进制）</td><td>2xx 成功</td></tr>
+  <tr><td>4</td><td>MCP 工具 <code>manage.async_import</code>：{task_id,file_key,file_name,file_md5,file_size}</td><td>触发导入</td></tr>
+  <tr><td>5</td><td>轮询 <code>manage.import_progress</code> {task_id} 到 <code>progress=100</code></td><td>得 file_id / file_url</td></tr>
+  <tr><td>6</td><td>前端显示 file_url + 复制链接按钮</td><td>—</td></tr>
+</table>
+
+<div class="note">
+  <b>怎么调 MCP</b>：DSH 的腾讯文档 connector（<code>@deepseek-ai/dsh-tencent-docs</code>）是 hosted MCP server，
+  授权走共享 MCP manager。插件侧要调它，可以用 <code>ctx.get('mcpManager')</code> 或直接 HTTP 打 <code>https://docs.qq.com/openapi/mcp</code>
+  （header <code>Authorization: &lt;token&gt;</code>，JSON-RPC <code>tools/call</code>）。<br>
+  <b>前置</b>：① 本机 profile 现在<b>没有装</b> dsh-tencent-docs（只有 tencent-meeting）→ 要先去 Connectors 页装 + 授权；
+  ② <code>aipage</code> / <code>manage.*</code> 这几个工具是否在这个 connector 的 <code>tools/list</code> 里 —— <b>还没验</b>（官方公开页只列了 create_* / space / smartcanvas / smartsheet）。
+  ③ <code>aipage_pack.js</code> 也不在本机（腾讯文档 skill 没装）→ 要随插件带一份或从 skill 走。
+</div>
+
+<!-- ========== 6. 改动清单 ========== -->
+<div class="sec">6 · 要实现的话动哪些地方</div>
+<table style="max-width:1050px">
+  <tr><th>位置</th><th>改什么</th></tr>
+  <tr><td><code>MindMapView.jsx</code> · exportdock</td><td>「导出 HTML」按钮 →「分享 ▾」：点开下拉（导出 HTML / 上传腾讯文档）</td></tr>
+  <tr><td><code>MindMapView.jsx</code></td><td>新增 <code>shareModal</code> 状态 + 上传弹窗组件（进度条 / 完成 / 失败重试 / 复制链接）</td></tr>
+  <tr><td><code>src/host/routes.js</code></td><td>新路由 <code>POST /share-tencent-docs</code>：buildExportZip → 解压 → aipage → MCP 4 步 → 返回 {file_url}</td></tr>
+  <tr><td><code>src/host/tencentDocsShare.js</code>（新）</td><td>aipage 打包 + pre_import/PUT/async_import/import_progress 的封装</td></tr>
+  <tr><td>（若走轮询）前端</td><td>弹窗里按阶段拿 pct：打包 0-20、上传 20-60、导入 60-100（可轮询 /share-progress?task=…）</td></tr>
+  <tr><td><code>src/client/styles/preview-port.css</code></td><td>.sharemenu / .shmodal / .prog 等样式</td></tr>
+  <tr><td><code>tests/</code></td><td>share 路由、sharemenu 静态断言</td></tr>
+</table>
+
+<div class="note" style="margin-top:14px">图例：☁️ 上传腾讯文档（aipage）｜⬇️ 导出 HTML（zip）｜这是草图，尚未改代码。</div>
+
+</body>
+</html>
