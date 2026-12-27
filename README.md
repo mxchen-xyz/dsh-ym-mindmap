@@ -2,7 +2,7 @@
 
 > DSH（DeepSeek Harness）Web 插件：**工作区级思维导图** —— 一个工作区一张图，节点可挂**文档**（本地 md / 在线 URL，缩略图）、**会话**（状态点，点击打开）、**子思维导图**（缩略图 + 模型总结，点击前往）。
 >
-> **版本 1.0.3（2026-12-27）：兼容 DSH 0.4 —— 改为走 `defaultEnvironmentId` + `environments.mainDirectory` 取工作区目录（`Workspace.path` 在 0.4 已删除）。**
+> **版本 1.0.4（2026-12-28）：修 DSH 0.4 文档浮窗的 file 地址 —— 用绝对路径（`workspaceFiles.read` 拒相对路径：`path must be an absolute path`）。**
 
 ## 界面预览
 
@@ -64,7 +64,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.0.3**（2026-12-27 发布） |
+| 版本 | **1.0.4**（2026-12-28 发布） |
 | 插件名 | **`dsh-ym-mindmap`**（2026-12-23 用户选定；前缀沿用 `dsh-ym-voice-assistant` 的命名习惯） |
 | 设计稿 | ✅ **已定稿（v5 最终版）** |
 | 实现 | ✅ 代码已写（`src/host` / `src/client` / `lib/client.js` / `tests`） |

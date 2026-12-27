@@ -145,6 +145,19 @@ function fakeReq(method, url, body) {
   const zs = out.buffer.toString('utf8')
   assert.ok(zs.includes('"cwd"') && zs.includes(root04.replace(/\\/g, '\\\\').slice(0, 20)), '导出数据里应有 cwd')
 
+  // 9) DSH 0.4 文档浮窗：file 地址必须是绝对路径（workspaceFiles.read 的 assertAbsolutePath 拒相对路径）
+  const { sessionFileAddress } = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'client', 'lib', 'fileAddress.js')).href)
+  // Windows 工作区根 + 相对 path → 绝对路径地址（: 保持原样，其余段 encode）
+  const a1 = sessionFileAddress('s-1', 'C:\\Users\\mxche\\ws\\proj', 'docs/测试 1.xlsx')
+  assert.equal(a1, 'dsh-resource://file/session/s-1/C:/Users/mxche/ws/proj/docs/' + encodeURIComponent('测试 1.xlsx'))
+  // 已是绝对路径（/ 形式）→ 原样
+  const a2 = sessionFileAddress('s-1', 'C:\\Users\\mxche\\ws\\proj', 'C:/x/y.xlsx')
+  assert.equal(a2, 'dsh-resource://file/session/s-1/C:/x/y.xlsx')
+  // POSIX 根（与 DSH 自家 sessionFileAddress 同形：绝对路径以 // 起，parse 回 /home/... ）
+  assert.equal(sessionFileAddress('s-2', '/home/u/proj', 'a/b.csv'), 'dsh-resource://file/session/s-2//home/u/proj/a/b.csv')
+  // 根缺失 → 回落原相对 path（仍能解析，不丢）
+  assert.equal(sessionFileAddress('s-1', '', 'a.md'), 'dsh-resource://file/session/s-1/a.md')
+
   console.log('dsh04-compat.test.cjs OK')
   fs.rmSync(root04, { recursive: true, force: true })
   fs.rmSync(root03, { recursive: true, force: true })

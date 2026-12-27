@@ -1,4 +1,4 @@
-/**
+﻿/**
  * dsh-ym-mindmap — Host 路由（前缀 /dsh-ym-mindmap）。
  *
  *   GET  /health                  { ok, version }
@@ -28,7 +28,7 @@ import { llmSummarize, localSummary } from './docSummary.js'
 import { excelPreview, wordPreview } from './officePreview.js'
 import { buildExportZip } from './exportHtml.js'
 
-export const VERSION = '1.0.3'
+export const VERSION = '1.0.4'
 
 export function sendJson(res, body, status = 200) {
   const payload = Buffer.from(JSON.stringify(body))

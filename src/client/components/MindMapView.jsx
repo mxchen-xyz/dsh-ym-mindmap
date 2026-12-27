@@ -18,6 +18,7 @@ import { addChild, addSibling, addParent, renameNode, removeNode, toggleFold, re
 import { createHistory } from '../lib/history.js'
 import { shortcutOf } from '../lib/shortcuts.js'
 import { stateOf as sessionStateOf } from '../lib/sessionState.js'
+import { sessionFileAddress } from '../lib/fileAddress.js'
 
 export function isHttpUrl(url) { return /^https?:\/\//i.test(String(url ?? '')) }
 
@@ -429,9 +430,9 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   const openFileFloat = (path) => {
     if (!sidebarRight || typeof sidebarRight.openResource !== 'function' || !sessionId) return false
     try {
-      // dsh-resource://file/session/<sessionId>/<path>：每段 encodeURIComponent（: 保持原样）
-      const encPath = String(path).split('/').map((s) => encodeURIComponent(s)).join('/')
-      const addr = `dsh-resource://file/session/${encodeURIComponent(sessionId)}/${encPath}`
+      // dsh-resource://file/session/<sessionId>/<绝对路径>（DSH 0.4 要求绝对路径）
+      const workspaceRoot = String(map?.path || '').replace(/[\\/]\.dsh[\\/].*$/, '')
+      const addr = sessionFileAddress(sessionId, workspaceRoot, path)
       const wasExpanded = typeof sidebarRight.isExpanded === 'function' ? sidebarRight.isExpanded() : undefined
       sidebarRight.openResource(addr)   // 停靠开（会展开右栏），随后 float 出来
       let tab
