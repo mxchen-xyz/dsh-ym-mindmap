@@ -1,4 +1,4 @@
-﻿/**
+/**
  * dsh-ym-mindmap — Host 路由（前缀 /dsh-ym-mindmap）。
  *
  *   GET  /health                  { ok, version }

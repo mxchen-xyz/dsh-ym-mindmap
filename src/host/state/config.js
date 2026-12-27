@@ -1,4 +1,4 @@
-﻿/**
+/**
  * dsh-ym-mindmap — Host 侧插件配置默认值（SOP §9.2 的 src/host/state/config.js）。
  */
 export const DEFAULT_CONFIG = {
