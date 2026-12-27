@@ -2,12 +2,55 @@
  * dsh-ym-mindmap — 工作区寻址（workspaceRegistry）。
  *
  * 一律走 ctx.workspaceRegistry（canonical path），不用会话 cwd 猜。
- * Workspace: { id, path, title, sessionIds[], getSessionHeaders() }
+ *
+ * DSH 0.4 起 Workspace 不再有 path：工作区拥有一个环境（defaultEnvironmentId），
+ * 目录在 ctx.workspaceRegistry.environments.mainDirectory(envId)。
+ * 0.3.x 的 Workspace 上直接有 path —— 两条路都认（见 workspaceDir）。
  */
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { MAP_FILE, MAX_SAVE_BYTES } from '../shared/constants.js'
 import { parseMarkdown, renderMarkdown, declaresMindmap } from './markdown.js'
+
+/**
+ * 取工作区根目录（0.3 / 0.4 兼容）。
+ *   1) workspace.path 是字符串 → 直接用（DSH 0.3.x / 测试里的假对象）
+ *   2) DSH 0.4+ → ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
+ * @param {object} ctx Host ctx（要 ctx.workspaceRegistry.environments）
+ * @param {object} workspace Workspace（0.4 的 Workspace 实体或带 path 的旧对象）
+ * @returns {string} 绝对路径
+ */
+export function workspaceDir(ctx, workspace) {
+  const direct = workspace?.path
+  if (typeof direct === 'string' && direct) return direct
+  const envs = ctx?.workspaceRegistry?.environments
+  const envId = workspace?.defaultEnvironmentId
+  if (envs && typeof envs.mainDirectory === 'function' && envId) {
+    const dir = envs.mainDirectory(envId)
+    if (typeof dir === 'string' && dir) return dir
+  }
+  throw new Error(`workspace directory unavailable: workspace ${workspace?.id ?? '?'} has no path and no defaultEnvironmentId`)
+}
+
+/**
+ * 把 Workspace 包成「带 path 的视图」：下游各模块仍然读 workspace.path（0 改动）。
+ *  - 0.3 的 workspace 本来就有 path → 原样返回
+ *  - 0.4 的 Workspace 实体没有 path → 返回 { ...原对象, path: mainDirectory(defaultEnvironmentId) }
+ *    注意 Workspace 的字段是 prototype getter，不能展开 —— 用 Proxy 代理读。
+ */
+export function withWorkspacePath(ctx, workspace) {
+  if (!workspace) return workspace
+  if (typeof workspace.path === 'string' && workspace.path) return workspace
+  const path = workspaceDir(ctx, workspace)
+  return new Proxy(workspace, {
+    get(target, prop, receiver) {
+      if (prop === 'path') return path
+      const v = Reflect.get(target, prop, receiver)
+      return typeof v === 'function' ? v.bind(target) : v
+    },
+    has(target, prop) { return prop === 'path' || Reflect.has(target, prop) },
+  })
+}
 
 /** 该工作区的导图文件绝对路径：<workspace.path>/.dsh/mindmap.md */
 export function mapPathOf(workspace) {
@@ -18,12 +61,20 @@ export function mapPathOf(workspace) {
 export function listWorkspaces(ctx) {
   const reg = ctx.workspaceRegistry
   if (!reg) return []
-  return (reg.list() ?? []).map((w) => ({ id: w.id, title: w.title ?? '', path: w.path }))
+  const out = []
+  for (const raw of (reg.list() ?? [])) {
+    let path = ''
+    try { path = withWorkspacePath(ctx, raw).path } catch { /* 没目录的这条 path 留空，不整条失败 */ }
+    out.push({ id: raw.id, title: raw.title ?? '', path })
+  }
+  return out
 }
 
-/** 按 id 取一个工作区。 */
+/** 按 id 取一个工作区（返回带 path 的视图）。 */
 export function getWorkspace(ctx, workspaceId) {
-  return ctx.workspaceRegistry?.get(workspaceId)
+  const raw = ctx.workspaceRegistry?.get(workspaceId)
+  if (!raw) return undefined
+  return withWorkspacePath(ctx, raw)
 }
 
 /** 成员会话（workspace.sessionIds → session header 概要）。 */

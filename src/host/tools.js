@@ -9,7 +9,7 @@
  * DSH 的工具定义要求：parameters 是 JSON Schema（type:'object'），且必须声明 output { schema, render }。
  */
 import { findNode, renderMarkdown, parseMarkdown } from './markdown.js'
-import { memberSessions, readWorkspaceMap, writeWorkspaceMap } from './workspace.js'
+import { memberSessions, readWorkspaceMap, writeWorkspaceMap, workspaceDir, getWorkspace } from './workspace.js'
 import { listDocs, readDocRaw, saveDocRaw } from './docs.js'
 import { readChildMap, writeChildMap, createChildMap } from './maps.js'
 import { addChild, addSibling, addParent, renameNode, removeNode, reparent, toggleFold, cloneTree } from '../client/lib/treeOps.js'
@@ -100,15 +100,16 @@ export function resolveWorkspace(ctx, workspaceId, exec) {
   const reg = ctx.workspaceRegistry
   const explicit = typeof workspaceId === 'string' ? workspaceId.trim() : ''
   if (explicit) {
-    const hit = reg?.get?.(explicit)
+    const hit = getWorkspace(ctx, explicit)
     if (hit) return hit
     throw new Error(`workspace not found: ${explicit}（要工作区 id，不是路径；可省略不传，会自动按会话 cwd 解析）`)
   }
   const cwd = exec?.agent?.session?.header?.cwd
   const all = reg?.list?.() ?? []
   if (cwd) {
-    const hit = all.find((w) => samePath(w.path, cwd))
-    if (hit) return reg.get?.(hit.id) ?? hit
+    const dirOf = (w) => { try { return workspaceDir(ctx, w) } catch { return '' } }
+    const hit = all.find((w) => samePath(dirOf(w), cwd))
+    if (hit) return getWorkspace(ctx, hit.id) ?? hit
   }
   const candidates = all.slice(0, 20).map((w) => `${w.id} ${w.title ?? ''}`).join('; ')
   throw new Error(`workspace not resolved: 未传 workspaceId，会话 cwd 也没对上（cwd=${cwd ?? '无'}）。可选：${candidates || '（workspaceRegistry 为空）'}`)
