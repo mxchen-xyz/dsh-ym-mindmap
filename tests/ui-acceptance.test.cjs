@@ -56,6 +56,10 @@ function fakeReq(method, url, body) {
   assert.ok(view.includes('ContextMenuView'), 'D-05 菜单组件仍在')
   assert.ok(view.includes("addEventListener('mousedown'") || view.includes('addEventListener("mousedown"'), 'D-05 菜单要点外可关')
   assert.ok(view.includes("e.key === 'Escape'"), 'D-05 菜单 Esc 可关')
+  // D-07 重排菜单后回归：已绑定节点（doc/sess/map）必须有可见的「解绑」入口（曾漏渲染 unbindRow）
+  assert.ok(view.includes('unbindRows.map'), 'D-07 已绑定节点的解绑行必须被渲染（不能只定义 unused）')
+  assert.ok(view.includes('更换文档…'), 'D-07 在线/非 md 文档节点要有「更换文档…」入口')
+  assert.ok(view.includes("docIsUrl"), 'D-07 在线 URL 文档节点判断仍在')
 
   // ── D-06 子导图落盘：/save 带 mapId 写 .dsh/mindmaps/<mapId>.md ──
   const { createHandler } = await import(pathToFileURL(path.join(root, 'src', 'host', 'routes.js')).href)
