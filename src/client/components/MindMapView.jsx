@@ -1090,9 +1090,10 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   const nodeRows = [
     { act: '__palette', icon: '🎨', label: '节点主题色' },
   ]
-  const aiRows = [
-    { act: 'aiBranch', icon: '✦', label: 'AI 处理此分支…', ai: true },
-  ]
+  // 「AI 处理此分支」只对**普通文本节点**且**非根节点**开放：
+  //   文档 / 会话 / 子导图节点各有自己的入口（打开 / 前往）；根节点 = 整图，走「从对话生成」。
+  const aiAllowed = k === 'plain' && node.id !== 'root'
+  const aiRows = aiAllowed ? [{ act: 'aiBranch', icon: '✦', label: 'AI 处理此分支…', ai: true }] : []
   const dangerRow = { act: 'remove', icon: '🗑', label: '删除节点', kbd: 'Del', danger: true }
 
   const onClick = (e) => {
@@ -1150,7 +1151,7 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
     ) : null,
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '编辑动作' }, ...editRows.map(tileEl))),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '挂载' }, ...mountRows.map(tileEl))),
-    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '交给 AI'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '交给 AI' }, ...aiRows.map(tileEl))),
+    aiAllowed ? h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '交给 AI'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '交给 AI' }, ...aiRows.map(tileEl))) : null,
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '节点'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '节点' }, ...nodeRows.map(tileEl))),
     paletteEl,
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), rowEl(dangerRow, 0)),

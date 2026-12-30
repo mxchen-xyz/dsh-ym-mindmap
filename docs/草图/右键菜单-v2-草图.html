@@ -173,7 +173,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
     </div>
     <div class="note" style="margin:4px 0 0;max-width:250px;font-size:11.5px">
-      「AI 处理此分支…」点开先弹窗问「要做什么」；提示词只带<b>目标节点身份（名/nodeId/路径）+ 你的要求 + 约束</b>，分支内容由 AI 自己去读。
+      「AI 处理此分支…」<b>只对普通文本节点、且非根节点显示</b>（文档/会话/子导图/根节点不显示）。点开先弹窗问「要做什么」；提示词只带<b>目标节点身份（名/nodeId/路径）+ 你的要求 + 约束</b>，分支内容由 AI 自己去读。
     </div>
   </div>
 
@@ -201,11 +201,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
         <button class="mtile"><span class="ti">🧭</span><span class="tl">子导图</span></button>
       </div>
       <div class="sep"></div>
-      <div class="mh">交给 AI</div>
-      <div class="mmenu-row" role="group" aria-label="交给 AI">
-        <button class="mtile ai"><span class="ti">✦</span><span class="tl">AI 处理此分支</span></button>
-      </div>
-      <div class="sep"></div>
       <div class="mh">节点</div>
       <div class="mmenu-row" role="group" aria-label="节点">
         <button class="mtile"><span class="ti">🎨</span><span class="tl">主题色</span></button>
@@ -214,7 +209,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
     </div>
     <div class="note" style="margin:4px 0 0;max-width:250px;font-size:11.5px">
-      已绑文档时，挂载组里另外两项置灰（节点绑定是互斥的：doc / session / map 只能挂一个）。
+      已绑文档时，挂载组里另外两项置灰（节点绑定是互斥的：doc / session / map 只能挂一个）。<br><b>没有「交给 AI」组</b>：文档节点用「打开」看内容，不走 AI 处理分支。
     </div>
   </div>
 
@@ -236,11 +231,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       </div>
       <div class="sep"></div>      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑子导图</span></button>
       <div class="sep"></div>
-      <div class="mh">交给 AI</div>
-      <div class="mmenu-row" role="group" aria-label="交给 AI">
-        <button class="mtile ai"><span class="ti">✦</span><span class="tl">AI 处理此分支</span></button>
-      </div>
-      <div class="sep"></div>
       <div class="mh">节点</div>
       <div class="mmenu-row" role="group" aria-label="节点">
         <button class="mtile"><span class="ti">🎨</span><span class="tl">主题色</span></button>
@@ -249,7 +239,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
     </div>
     <div class="note" style="margin:4px 0 0;max-width:250px;font-size:11.5px">
-      「重新拼接到原导图」只在子导图节点上出现 → 把子图整棵树（根换成该节点 / 或作为子树）合并回父图。
+      「重新拼接到原导图」只在子导图节点上出现 → 把子图整棵树（根换成该节点 / 或作为子树）合并回父图。<br><b>没有「交给 AI」组</b>：子导图用「前往」看。
     </div>
   </div>
 </div>
