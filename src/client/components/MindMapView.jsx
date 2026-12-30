@@ -20,6 +20,7 @@ import { shortcutOf } from '../lib/shortcuts.js'
 import { stateOf as sessionStateOf } from '../lib/sessionState.js'
 import { sessionFileAddress } from '../lib/fileAddress.js'
 import { buildBranchPrompt, countSubtree } from '../lib/branchPrompt.js'
+import { mergeChildMapIntoParent } from '../lib/mapMerge.js'
 
 export function isHttpUrl(url) { return /^https?:\/\//i.test(String(url ?? '')) }
 
@@ -230,6 +231,9 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   const [panel, setPanel] = React.useState(null)       // {type:'doc'|'sess', nodeId}
   const [aiBusy, setAiBusy] = React.useState(false)
   const [aiError, setAiError] = React.useState('')
+  const [mergeDialog, setMergeDialog] = React.useState(null)   // { mapId } | null（子导图重新拼接确认）
+  const [mergeBusy, setMergeBusy] = React.useState(false)
+  const [mergeError, setMergeError] = React.useState('')
   const [missing, setMissing] = React.useState(null)   // {nodeId, path}
   const [notice, setNotice] = React.useState('')
   const [exportState, setExportState] = React.useState(null) // {pct, text, error}
@@ -817,6 +821,44 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       setAiBusy(false)
     }
   }
+  // 右键节点 → 是否能「重新拼接到原导图」，返回要拼的 mapId（没有则 ''）
+  //   ① 当前在子图里、右键的是子图根（id === 'root'）→ 当前子图 pathStack 栈顶 mapId
+  //   ② 右键的是挂着子导图的节点（node.mapRef）→ 那个 mapId
+  const mergeMapIdFor = (nodeId) => {
+    const n = findNode(tree, nodeId)
+    if (!n) return ''
+    if (pathStack.length && n.id === 'root') return String(pathStack[pathStack.length - 1].mapId || '')
+    if (n.mapRef && n.mapRef.mapId) return String(n.mapRef.mapId)
+    return ''
+  }
+  // 执行「重新拼接到原导图」：读主图 → 把子图整棵树并到挂载节点下 → 写回主图 → 回主图视图
+  const doMergeChildMap = async (mapId, mode) => {
+    if (!mapId || mergeBusy) return
+    setMergeError('')
+    try {
+      setMergeBusy(true)
+      clearTimeout(saveTimer.current)   // 先停掉挂起的防抖保存，避免与合并写主图打架
+      const parent = await loadWorkspaceMap(workspaceId)
+      if (!parent || parent.ok === false || !parent.tree) throw new Error('读取原导图失败')
+      const child = await loadChildMap(workspaceId, mapId)
+      if (!child || child.exists === false || !child.tree) throw new Error('读取子导图失败')
+      const merged = mergeChildMapIntoParent(parent.tree, mapId, child.tree, { mode })
+      if (!merged.ok) throw new Error(merged.error === 'no-parent-node' ? '原导图里找不到挂这个子导图的节点' : merged.error)
+      const saved = await saveMap(workspaceId, merged.tree)
+      if (saved && saved.ok === false) throw new Error(saved.error || '写入原导图失败')
+      setTree(merged.tree)
+      histRef.current = createHistory(merged.tree, 50)
+      setPathStack([])
+      setSelected(null)
+      setCtx(null)
+      setMergeDialog(null)
+      setNotice(`已拼接 ${merged.added} 个节点 → 原导图`)
+    } catch (e) {
+      setMergeError('拼接失败：' + (e && e.message ? e.message : e))
+    } finally {
+      setMergeBusy(false)
+    }
+  }
   const onMenuAction = (act, arg) => {
     if (!ctx) return
     const id = ctx.id
@@ -834,6 +876,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       case 'bindSess': setPanel({ type: 'sess', nodeId: id }); break
       case 'createMap': doCreateChildMap(id); break
       case 'aiBranch': setPanel({ type: 'ai', nodeId: id }); break
+      case 'mergeMap': if (arg) setMergeDialog({ mapId: String(arg), mode: 'asChild', title: (pathStack.length ? tree?.text : n?.text) || '' }); break
       case 'unbindDoc': doUnbindDoc(id); break
       case 'unbindSess': doUnbindSess(id); break
       case 'unbindMap': doUnbindMap(id); break
@@ -960,7 +1003,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       h('div', { className: 'hintbar' }, 'Enter 同级 · Tab 子节点 · Ctrl+Enter 父节点 · F2 改名 · Delete 删除 · 拖拽换父级 · Ctrl+Z 撤销 · 右键节点 → 菜单'),
     ),
     // 右键菜单
-    ctx ? h(ContextMenuView, { React, node: findNode(tree, ctx.id), x: ctx.x, y: ctx.y, onClose: () => setCtx(null), onAction: onMenuAction }) : null,
+    ctx ? h(ContextMenuView, { React, node: findNode(tree, ctx.id), x: ctx.x, y: ctx.y, mergeMapId: mergeMapIdFor(ctx.id), onClose: () => setCtx(null), onAction: onMenuAction }) : null,
     // 文档弹窗
     docModal ? h(DocModalView, { React, workspaceId, modal: docModal, setModal: setDocModal, onSaved: () => reloadCurrent?.() }) : null,
     fileModal ? h(FilePreviewModal, { React, modal: fileModal, setModal: setFileModal }) : null,
@@ -993,6 +1036,17 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
         onSend: (requirement) => sendAiBranch(aiNode, requirement, trail),
       })
     })() : null,
+    // 子导图重新拼接确认弹窗
+    mergeDialog ? h(MergeChildMapDialog, {
+      React,
+      childTitle: mergeDialog.title || '',
+      mode: mergeDialog.mode || 'asChild',
+      setMode: (mode) => setMergeDialog((d) => (d ? { ...d, mode } : d)),
+      busy: mergeBusy,
+      error: mergeError,
+      onClose: () => { if (!mergeBusy) { setMergeDialog(null); setMergeError('') } },
+      onMerge: (mode) => doMergeChildMap(mergeDialog.mapId, mode),
+    }) : null,
     // 改名输入
     renaming ? h('div', { className: 'mmd-rename', style: renameBoxStyle(renaming.id) },
       h('input', {
@@ -1028,7 +1082,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
 function cssEsc(s) { return String(s).replace(/["\\]/g, '\\$&') }
 
 // ── 右键菜单（preview 的 #ctxmenu）────────────────────────────
-export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
+export function ContextMenuView({ React, node, x, y, onClose, onAction, mergeMapId }) {
   const h = React.createElement
   const [sub, setSub] = React.useState('')   // '' | 'palette'（二级菜单：节点主题色）
   const menuRef = React.useRef(null)
@@ -1094,6 +1148,9 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   //   文档 / 会话 / 子导图节点各有自己的入口（打开 / 前往）；根节点 = 整图，走「从对话生成」。
   const aiAllowed = k === 'plain' && node.id !== 'root'
   const aiRows = aiAllowed ? [{ act: 'aiBranch', icon: '✦', label: 'AI 处理此分支…', ai: true }] : []
+  // 「重新拼接到原导图」：① 子图里右键子图根（id 为 root 且当前在子图里）② 主图里右键子导图节点
+  const canMerge = !!mergeMapId
+  const mergeRow = canMerge ? [{ act: 'mergeMap', icon: '⤵', label: '重新拼接到原导图', accent: true }] : []
   const dangerRow = { act: 'remove', icon: '🗑', label: '删除节点', kbd: 'Del', danger: true }
 
   const onClick = (e) => {
@@ -1147,7 +1204,10 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
     topRow ? h('div', { className: 'ctxgroup' },
       h('div', { className: 'sep' }),
       ...topRow.map(rowEl),
-      ...(unbindRow ? [h('div', { key: 'sep-unbind', className: 'sep' }), rowEl(unbindRow, 0)] : []),
+    ) : null,
+    canMerge ? h('div', { className: 'ctxgroup' },
+      h('div', { className: 'sep' }),
+      ...mergeRow.map(rowEl),
     ) : null,
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '编辑动作' }, ...editRows.map(tileEl))),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '挂载' }, ...mountRows.map(tileEl))),
@@ -1380,6 +1440,35 @@ export function AiBranchDialog({ React, node, branchCount, pathTitles, busy, err
     h('div', { className: 'bp-foot' },
       h('button', { className: 'bp-btn', onClick: onClose, disabled: busy }, '取消'),
       h('button', { className: 'bp-btn primary', onClick: send, disabled: !canSend }, busy ? '正在发送…' : '发给 AI'),
+    ),
+  )
+}
+
+// ── 子导图「重新拼接到原导图」确认弹窗 ─────────────────────────
+export function MergeChildMapDialog({ React, childTitle, mode, setMode, busy, error, onMerge, onClose }) {
+  const h = React.createElement
+  React.useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose?.() }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [busy])
+  const radio = (id, text) => h('label', { key: id, className: 'bp-mg-radio' + (mode === id ? ' on' : '') },
+    h('input', { type: 'radio', name: 'merge-mode', checked: mode === id, disabled: busy, onChange: () => setMode(id) }),
+    h('span', null, text),
+  )
+  return h('div', { className: 'mmd-bindpanel mmd-mgdialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': '重新拼接到原导图' },
+    h('div', { className: 'bp-hdr' }, '⤵ 重新拼接到原导图'),
+    h('div', { className: 'bp-mg-body' },
+      h('div', { className: 'bp-mg-note' }, '把子导图 ', h('b', null, `「${childTitle || '子导图'}」`), ' 合并回原导图（挂载它的节点下）。'),
+      h('div', { className: 'bp-mg-label' }, '合并方式'),
+      radio('asChild', '子图根 → 作为挂载节点的子节点挂上去（保留中心主题层级）'),
+      radio('replace', '子图根替换挂载节点（用子图根的标题和子节点）'),
+      h('div', { className: 'bp-hint' }, '子图文件 .dsh/mindmaps/ 仍保留（不删）；合并后挂载节点变回普通节点，内容展开在原导图里。'),
+      error ? h('div', { className: 'bp-hint bp-hint-err' }, error) : null,
+    ),
+    h('div', { className: 'bp-foot' },
+      h('button', { className: 'bp-btn', onClick: onClose, disabled: busy }, '取消'),
+      h('button', { className: 'bp-btn primary', onClick: () => onMerge(mode), disabled: busy }, busy ? '正在拼接…' : '合并到原导图'),
     ),
   )
 }
