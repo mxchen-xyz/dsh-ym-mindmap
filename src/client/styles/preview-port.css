@@ -88,12 +88,33 @@
 .zoomrow button{background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;width:28px;height:26px;padding:0;cursor:pointer;color:var(--dsw-alias-label-secondary)}
 .hintbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:11.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:4px 12px;z-index:5;white-space:nowrap}
 
-/* 右键上下文菜单 */
-.ctxmenu{position:fixed;z-index:300;display:none;flex-direction:column;min-width:168px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12.5px}
+/* 右键上下文菜单 v2：分组 + 图标列 + 快捷键 + 危险项 + 二级菜单 */
+.ctxmenu{position:fixed;z-index:300;display:none;flex-direction:column;width:236px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:12.5px;user-select:none}
 .ctxmenu.show{display:flex}
-.ctxmenu button{border:none;background:transparent;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer;color:var(--dsw-alias-label-primary);font:inherit}
-.ctxmenu button:hover{background:var(--dsw-alias-bg-layer-2)}
-.ctxmenu .sep{height:1px;background:var(--dsw-alias-border-l1);margin:3px 4px}
+.ctxmenu .ctxhead{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);padding:6px 9px 4px;border-bottom:1px solid var(--dsw-alias-border-l1);margin-bottom:2px}
+.ctxmenu .ctxhead .dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-brand-primary);flex:none}
+.ctxmenu .ctxhead .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctxmenu .ctxgroup{display:flex;flex-direction:column}
+.ctxmenu .sep{height:1px;background:var(--dsw-alias-border-l1);margin:4px 6px}
+.ctxmenu .mh{font-size:10.5px;color:var(--dsw-alias-label-secondary);opacity:.72;letter-spacing:.04em;padding:5px 9px 2px}
+.ctxmenu .mi{display:flex;align-items:center;gap:9px;width:100%;border:none;background:transparent;text-align:left;padding:7px 9px;border-radius:6px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer}
+.ctxmenu .mi .ic{width:18px;flex:none;text-align:center;font-size:13.5px;line-height:1;color:var(--dsw-alias-label-secondary)}
+.ctxmenu .mi .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctxmenu .mi .kb{flex:none;font-size:11px;font-family:Consolas,"Cascadia Mono",monospace;color:var(--dsw-alias-label-secondary);opacity:.75}
+.ctxmenu .mi .arrow{flex:none;font-size:11px;color:var(--dsw-alias-label-secondary);opacity:.75}
+.ctxmenu .mi:hover{background:var(--dsw-alias-bg-layer-2)}
+.ctxmenu .mi.accent{color:var(--dsw-alias-brand-primary)}
+.ctxmenu .mi.accent .ic{color:var(--dsw-alias-brand-primary)}
+.ctxmenu .mi.danger{color:var(--dsw-alias-state-error-primary)}
+.ctxmenu .mi.danger .ic{color:var(--dsw-alias-state-error-primary)}
+.ctxmenu .mi.danger:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
+.ctxmenu .mi.disabled{opacity:.42;cursor:default}
+.ctxmenu .mi.disabled:hover{background:transparent}
+/* 二级菜单：节点主题色（浮在主菜单右侧） */
+.ctxmenu .ctxsub{position:absolute;left:238px;top:0;width:212px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.ctxmenu .ctxsub .smh{font-size:10.5px;color:var(--dsw-alias-label-secondary);opacity:.72;padding:5px 9px 2px}
+.ctxmenu .ctxswatch{display:flex;flex-wrap:wrap;gap:6px;padding:6px 9px 4px}
+.ctxmenu .ctxcolor{width:20px;height:20px;border-radius:50%;display:block;border:2px solid var(--dsw-alias-bg-overlay);box-shadow:0 0 0 1px var(--dsw-alias-border-l2);cursor:pointer;padding:0}
 
 /* 右侧格式面板（XMind 的「格式」面板，可收起） */
 .fmtpanel{position:absolute;right:0;top:0;bottom:0;width:236px;background:var(--dsw-alias-bg-overlay);border-left:1px solid var(--dsw-alias-border-l1);padding:12px;font-size:12px;color:var(--dsw-alias-label-secondary);z-index:4}

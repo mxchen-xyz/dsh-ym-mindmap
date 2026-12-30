@@ -96,7 +96,7 @@ function fakeReq(method, url, body) {
 
   // ── 客户端：菜单有「新建子导图」+ 调 /map/new ──
   const view = fs.readFileSync(path.join(root, 'src', 'client', 'components', 'MindMapView.jsx'), 'utf8')
-  assert.ok(view.includes("createMap', '🧭 新建子导图"), '右键菜单应有 新建子导图 入口')
+  assert.ok(view.includes("act: 'createMap'") && view.includes("新建子导图"), '右键菜单应有 新建子导图 入口')
   assert.ok(view.includes('/map/new'), '客户端应调 /map/new')
   assert.ok(view.includes('doCreateChildMap'), '应接 doCreateChildMap')
   assert.ok(view.includes("case 'createMap'"), 'onMenuAction 应处理 createMap')

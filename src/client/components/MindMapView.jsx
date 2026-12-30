@@ -798,6 +798,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       case 'clearColor': doSetColor(id, ''); break
       case 'addChild': doAddChild(id); break
       case 'addSibling': doAddSibling(id); break
+      case 'addParent': doAddParent(id); break
       case 'rename': doRename(id); break
       case 'remove': doRemove(id); break
       case 'toggleFold': doToggleFold(id); break
@@ -976,7 +977,7 @@ function cssEsc(s) { return String(s).replace(/["\\]/g, '\\$&') }
 // ── 右键菜单（preview 的 #ctxmenu）────────────────────────────
 export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   const h = React.createElement
-  const [palette, setPalette] = React.useState(false)
+  const [sub, setSub] = React.useState('')   // '' | 'palette'（二级菜单：节点主题色）
   // D-05：菜单要能关掉 —— 点菜单外 / 按 Esc 都关闭（此前只能点菜单项）。
   React.useEffect(() => {
     const onDown = (e) => { if (!(e.target.closest && e.target.closest('.ctxmenu'))) onClose?.() }
@@ -987,36 +988,81 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   }, [])
   if (!node) return null
   const k = node?.docRef ? 'doc' : node?.sessionRef ? 'sess' : node?.mapRef ? 'map' : 'plain'
-  const items = []
-  if (k === 'doc') items.push(['openDoc', node.docRef.kind === 'url' ? '🌐 在右侧浏览器打开' : ((fileKindOf(node.docRef.path) || 'md') !== 'md' ? '👁 预览文件' : '📄 打开（预览 / 编辑）')])
-  if (k === 'sess') items.push(['openSess', '↪ 打开会话'])
-  if (k === 'map') items.push(['goMap', '🧭 前往该思维导图'])
-  items.push(['addChild', '＋ 子节点'], ['addSibling', '＋ 同级'], ['rename', '✎ 改名'], ['remove', '🗑 删除'], ['---', '—'])
-  if (k === 'doc') items.push(['unbindDoc', '🔗 解绑文档'])
-  if (k === 'sess') items.push(['unbindSess', '🔗 解绑会话'])
-  if (k === 'map') items.push(['unbindMap', '🔗 解绑子导图'])
-  items.push(['bindDoc', '📄 挂文件…'], ['bindSess', '👤 绑会话…'], ['createMap', '🧭 新建子导图'], ['---', '—'])
-  items.push(['toggleFold', isFolded(node) ? '＋ 展开' : '− 折叠'])
-  items.push(['---', '—'])
-  items.push(['__palette', '🎨 节点主题色 ▸'])
-  if (nodeColor(node)) items.push(['clearColor', '🚫 清除主题色'])
+  const folded = isFolded(node)
+  const colored = !!nodeColor(node)
+  const docIsMd = k === 'doc' && ((fileKindOf(node.docRef.path) || 'md') === 'md') && node.docRef.kind !== 'url'
+  const openLabel = k === 'doc'
+    ? (node.docRef.kind === 'url' ? '在右侧浏览器打开' : (docIsMd ? '打开（预览 / 编辑）' : '预览文件'))
+    : k === 'sess' ? '打开会话' : k === 'map' ? '前往该思维导图' : ''
+  const openAct = k === 'doc' ? 'openDoc' : k === 'sess' ? 'openSess' : k === 'map' ? 'goMap' : ''
+
+  // 菜单结构：顶部（特殊节点才有的“打开/前往”）→ 编辑 → 挂载 → 节点（主题色）→ 删除。
+  // 每组是一串行：{ act, icon, label, kbd?, sub?, disabled?, danger?, accent? }
+  const topRow = openAct ? [{ act: openAct, icon: k === 'doc' ? '👁' : k === 'sess' ? '↪' : '↗', label: openLabel, accent: true }] : null
+  const editRows = [
+    { act: 'rename', icon: '✎', label: '改名', kbd: 'F2' },
+    { act: 'addChild', icon: '＋', label: '子节点', kbd: 'Tab' },
+    { act: 'addSibling', icon: '＋', label: '同级节点', kbd: 'Enter' },
+    { act: 'addParent', icon: '↥', label: '父节点', kbd: 'Ctrl+↵' },
+  ]
+  const mountRows = [
+    { act: 'bindDoc', icon: '📄', label: '挂文件…', disabled: k !== 'plain', note: k === 'doc' ? '已绑定' : k !== 'plain' ? '互斥' : '' },
+    { act: 'bindSess', icon: '👤', label: '绑会话…', disabled: k !== 'plain', note: k === 'sess' ? '已绑定' : k !== 'plain' ? '互斥' : '' },
+    { act: 'createMap', icon: '🧭', label: '新建子导图' },
+  ]
+  const unbindRow = k === 'doc' ? { act: 'unbindDoc', icon: '🔗', label: '解绑文档', danger: true }
+    : k === 'sess' ? { act: 'unbindSess', icon: '🔗', label: '解绑会话', danger: true }
+    : k === 'map' ? { act: 'unbindMap', icon: '🔗', label: '解绑子导图', danger: true } : null
+  const nodeRows = [
+    { act: '__palette', icon: '🎨', label: '节点主题色', sub: true, subKey: 'palette' },
+    { act: 'toggleFold', icon: folded ? '＋' : '−', label: folded ? '展开' : '折叠' },
+  ]
+  const dangerRow = { act: 'remove', icon: '🗑', label: '删除节点', kbd: 'Del', danger: true }
 
   const onClick = (e) => {
     const c = e.target.closest && e.target.closest('button[data-color]')
     if (c) { onAction('setColor', c.getAttribute('data-color')); onClose(); return }
     const b = e.target.closest && e.target.closest('button[data-act]')
     if (!b) return
-    if (b.getAttribute('data-act') === '__palette') { setPalette(true); return }
+    if (b.getAttribute('data-act') === '__palette') { setSub(sub === 'palette' ? '' : 'palette'); return }
     onAction(b.getAttribute('data-act'))
     onClose()
   }
-  return h('div', { className: 'ctxmenu show', style: { position: 'fixed', left: Math.min(x, (window.innerWidth || 1200) - 220) + 'px', top: Math.min(y, (window.innerHeight || 800) - 380) + 'px', display: 'flex' }, onClick },
-    ...(palette
-      ? [h('div', { key: 'pt', style: { fontSize: 11.5, padding: '4px 8px', color: 'var(--dsw-alias-label-secondary)' } }, '🎨 选一个节点主题色'),
-        h('div', { key: 'pw', style: { display: 'flex', flexWrap: 'wrap', gap: 6, padding: 6, maxWidth: 190 } },
-          ['#e64553', '#fe640b', '#df8e1d', '#40a02b', '#209fb5', '#1e66f5', '#8839ef', '#ea76cb', '#dd7878', '#7287fd'].map((col) => h('button', { key: col, 'data-color': col, title: col, style: { width: 22, height: 22, borderRadius: '50%', background: col, border: '2px solid #fff', cursor: 'pointer', padding: 0 } }))),
-        h('button', { key: 'pb', 'data-act': 'clearColor', style: { margin: '0 6px 4px' } }, '🚫 清除主题色')]
-      : items.map(([act, label], i) => act === '---' ? h('div', { key: i, className: 'sep' }) : h('button', { key: i, 'data-act': act }, label))),
+
+  const rowEl = (r, i) => {
+    const cls = 'mi' + (r.danger ? ' danger' : '') + (r.accent ? ' accent' : '') + (r.disabled ? ' disabled' : '')
+    return h('button', { key: r.act + i, type: 'button', role: 'menuitem', className: cls, 'data-act': r.disabled ? undefined : r.act, disabled: !!r.disabled },
+      h('span', { className: 'ic' }, r.icon),
+      h('span', { className: 'lb' }, r.label),
+      r.note ? h('span', { className: 'kb' }, r.note) : (r.kbd ? h('span', { className: 'kb' }, r.kbd) : null),
+      r.sub ? h('span', { className: 'arrow' }, '▸') : null,
+    )
+  }
+  const paletteEl = sub === 'palette' ? h('div', { className: 'ctxsub', key: 'palette' },
+    h('div', { className: 'smh' }, '选一个节点主题色'),
+    h('div', { key: 'pw', className: 'ctxswatch' },
+      ['#e64553', '#fe640b', '#df8e1d', '#40a02b', '#209fb5', '#1e66f5', '#8839ef', '#ea76cb', '#dd7878', '#7287fd'].map((col) =>
+        h('button', { key: col, type: 'button', 'data-color': col, title: col, className: 'ctxcolor', 'aria-label': col, style: { background: col } })),
+    ),
+    colored ? [h('div', { key: 'sep', className: 'sep' }), h('button', { key: 'pb', type: 'button', className: 'mi danger', 'data-act': 'clearColor' },
+      h('span', { className: 'ic' }, '🚫'), h('span', { className: 'lb' }, '清除主题色'))] : null,
+  ) : null
+
+  return h('div', { className: 'ctxmenu show', role: 'menu', style: { position: 'fixed', left: Math.min(x, (window.innerWidth || 1200) - 244) + 'px', top: Math.min(y, (window.innerHeight || 800) - 420) + 'px' }, onClick },
+    h('div', { className: 'ctxhead' },
+      h('span', { className: 'dot' }),
+      h('span', { className: 'nm' }, bareRenameText(node.text) || '未命名'),
+    ),
+    topRow ? h('div', { className: 'ctxgroup' },
+      h('div', { className: 'sep' }),
+      ...topRow.map(rowEl),
+      ...(unbindRow ? [h('div', { key: 'sep-unbind', className: 'sep' }), rowEl(unbindRow, 0)] : []),
+    ) : null,
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), ...editRows.map(rowEl)),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), ...mountRows.map(rowEl)),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '节点'), ...nodeRows.map(rowEl)),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), rowEl(dangerRow, 0)),
+    paletteEl,
   )
 }
 
