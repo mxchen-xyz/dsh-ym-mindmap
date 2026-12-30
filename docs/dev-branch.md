@@ -75,7 +75,63 @@ git cherry-pick <功能commit>
 
 或合并后 revert 掉这两个身份 commit。合并后跑 `node build.mjs` + `node tests/run-all.cjs`（tests 里 `TOOL_PREFIX` 在 main 上导出为空 → 走原名，已兼容）。
 
-## 六、回滚 / 卸载 dev
+## 六、发布正式版（开发 → 上线完整流程）
+
+> 铁律：**`main` 必须是纯正式身份；`dev` 身份（`-dev` 包名 / 路由 / slot / 工具前缀 / 文案）永远不进 main、不进 npm。**
+
+发布永远在 `main` 上做。步骤：
+
+### 1. 把功能从 dev 搬到 main（只搬功能，不搬身份）
+
+dev 上身份相关 commit 已标 `[无需同步]`（01d6d00 / ae26edb / c83952d），**不要合它们**。
+
+**做法 A（推荐）**：在 main 上开个发布分支，按目录挑功能代码过来：
+```powershell
+git checkout main
+git checkout -b release/1.1.0
+git checkout dev -- src/host src/client/components
+```
+然后逐文件核对身份没被带进来（关键几处）：
+- `package.json`：`name` 仍 `dsh-ym-mindmap`，`version` 是正式号
+- `cordis.patch.yml`：`id`/`name` = `dsh-ym-mindmap`
+- `src/shared/constants.js`：`BASE` / `PLUGIN_ID` / `VIEW_SLOT` / `NS` 回正式值；`TOOL_PREFIX` **不导出**（空）
+- `build.mjs`：`PLUGIN_ID` 回正式
+- `locale/*.json`：`meta.*` / `view.tab` 回正式文案
+- `src/client/index.js` / `MindMapView.jsx` / `tests/*` 里对 `TOOL_PREFIX`、`PLUGIN_BASE` 的引用是**兼容写法**，main 上自动走原名，无需改
+
+**做法 B**：在 main 上 `git cherry-pick <功能commit>`（跳过身份 commit）。若功能 commit 也碰了 `constants.js` / `package.json`，合并冲突时**保留 main 的身份值、只取功能部分**。
+
+> 不要把 `docs/dev-branch.md` 带进 main（`package.json` 的 `files` 含 `"docs"`，会随 npm 包发出去）。
+
+### 2. main 上构建 + 验证
+
+```powershell
+node build.mjs             # 用正式身份重生成 lib/client.js
+node tests/run-all.cjs     # 17 个测试文件全过
+git grep -n -- '-dev' -- package.json cordis.patch.yml src/shared/constants.js build.mjs locale lib/client.js
+# 应无匹配（或只剩说明文字）
+```
+
+### 3. 版本号 → 提交 → tag → 发布
+
+- 版本号**唯一来源是 `package.json` 的 `version`**：`routes.js` 的 `VERSION` 与 `config.js` 的 `version` 都通过 `src/host/version.js` 读它，发布只需改 `package.json`。
+- 改 `package.json` 的 `version`（如 `1.1.0`）→ 提交 → 打 tag → 发布：
+
+```powershell
+# 改 package.json version = 1.1.0
+git add -A
+git commit -m "chore(release): 1.1.0 —— 功能摘要"
+git tag v1.1.0
+npm pack --dry-run        # 先看包内容：无 -dev 文件、无 docs/dev-branch.md
+npm publish
+```
+
+### 4. 发布后
+
+- profile 里正式包是 npm 装的那份；装/更新正式包即可拿到新版。
+- dev 包不受影响（仍是 `dsh-ym-mindmap-dev`，link 仓库），继续开发再重复第 1 步。
+
+## 七、回滚 / 卸载 dev
 
 - profile：`plugin_manager set_bundle` 把 `dsh-ym-mindmap-dev` 设为 `enabled:false`，或从 `package.json` 的 `dependencies` 与 `dsh.profile.bundles` 删掉并删除 junction。
 - 仓库：`git checkout main` 即回正式状态，dev 分支保留。
