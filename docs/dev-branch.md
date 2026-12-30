@@ -3,6 +3,22 @@
 > 目的：在同一个 DSH profile 里，**dev 包和 npm 正式包并存**，互不顶掉。
 > dev = 一套独立的“身份”（包名 / 路由 / slot / 工具名），功能代码与 main 共享。
 
+## 零、交流口令（用户说一句，AI 就按对应流程做）
+
+| 用户说 | AI 的动作 |
+|---|---|
+| **“开发模式” / “开工”** | 切到 `dev` 分支 → 改功能代码 → `node build.mjs` → `node tests/run-all.cjs` → 让用户在插件页停用/启用 `dsh-ym-mindmap-dev` 看效果。**不动 main、不发布。** |
+| **“预览 dev” / “看 dev 效果”** | 只重载 dev：`plugin_manager` 停用再启用 `dsh-ym-mindmap-dev`，确认槽位/工具已注册，让用户刷新页面看。 |
+| **“同步回 main”** | 把 dev 上**可同步**的改动（非 `[无需同步]` 的 commit）挑到 main，保留正式身份；不发布。 |
+| **“发布正式版” / “发版”** | 走完整发布流程（见第六节）：搬功能 → 改版本号 → 构建 → 测试 → `npm pack --dry-run` → `npm publish`（发布前先给用户确认）。 |
+| **“回滚 dev” / “卸掉 dev”** | 停用并从 profile 去掉 `dsh-ym-mindmap-dev`（保留仓库分支）。 |
+
+**约定：**
+
+- 每次开工先说 **“开发模式”**（默认当前可能停在 dev 或 main，AI 不主动切分支/动 profile，以免误改正式环境）。
+- 发布前要明确**版本号**（如 `1.1.0`）；版本号唯一来源是 `package.json` 的 `version`。
+- 更省事的说法：**“按 dev-branch.md 的流程发 1.1.0”** —— AI 直接读本文档照做。
+
 ## 一、身份映射（dev 分支独有，**不回 main**）
 
 | 位置 | 正式 (main) | 开发 (dev) |
