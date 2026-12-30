@@ -1002,8 +1002,9 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   const editRows = [
     { act: 'rename', icon: '✎', label: '改名', kbd: 'F2' },
     { act: 'addChild', icon: '＋', label: '子节点', kbd: 'Tab' },
-    { act: 'addSibling', icon: '＋', label: '同级节点', kbd: 'Enter' },
+    { act: 'addSibling', icon: '＋', label: '同级', kbd: 'Enter' },
     { act: 'addParent', icon: '↥', label: '父节点', kbd: 'Ctrl+↵' },
+    { act: 'toggleFold', icon: folded ? '＋' : '−', label: folded ? '展开' : '折叠' },
   ]
   const mountRows = [
     { act: 'bindDoc', icon: '📄', label: '挂文件…', disabled: k !== 'plain', note: k === 'doc' ? '已绑定' : k !== 'plain' ? '互斥' : '' },
@@ -1038,6 +1039,11 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
       r.sub ? h('span', { className: 'arrow' }, '▸') : null,
     )
   }
+  // 编辑动作：同一行横向小按钮（图标在上、文字在下），不折叠、不弹二级
+  const tileEl = (r) => h('button', { key: r.act, type: 'button', className: 'mtile', 'data-act': r.act, title: r.kbd ? `${r.label} ${r.kbd}` : r.label },
+    h('span', { className: 'ti' }, r.icon),
+    h('span', { className: 'tl' }, r.label),
+  )
   const paletteEl = sub === 'palette' ? h('div', { className: 'ctxsub', key: 'palette' },
     h('div', { className: 'smh' }, '选一个节点主题色'),
     h('div', { key: 'pw', className: 'ctxswatch' },
@@ -1058,7 +1064,7 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
       ...topRow.map(rowEl),
       ...(unbindRow ? [h('div', { key: 'sep-unbind', className: 'sep' }), rowEl(unbindRow, 0)] : []),
     ) : null,
-    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), ...editRows.map(rowEl), rowEl({ act: 'toggleFold', icon: folded ? '＋' : '−', label: folded ? '展开' : '折叠' }, 0)),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '编辑动作' }, ...editRows.map(tileEl))),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), ...mountRows.map(rowEl)),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '节点'), ...nodeRows.map(rowEl)),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), rowEl(dangerRow, 0)),

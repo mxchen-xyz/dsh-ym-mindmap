@@ -110,6 +110,12 @@
 .ctxmenu .mi.danger:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
 .ctxmenu .mi.disabled{opacity:.42;cursor:default}
 .ctxmenu .mi.disabled:hover{background:transparent}
+/* 编辑动作：同一行横向小按钮（图标在上/文字在下），不折叠、不弹二级 */
+.ctxmenu .mmenu-row{display:flex;gap:2px;padding:2px 2px 4px}
+.ctxmenu .mtile{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:transparent;border-radius:6px;padding:5px 2px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer}
+.ctxmenu .mtile:hover{background:var(--dsw-alias-bg-layer-2)}
+.ctxmenu .mtile .ti{font-size:13px;line-height:1;color:var(--dsw-alias-label-secondary)}
+.ctxmenu .mtile .tl{font-size:10.5px;line-height:1.1;color:var(--dsw-alias-label-secondary);white-space:nowrap}
 /* 二级菜单：节点主题色（浮在主菜单右侧） */
 .ctxmenu .ctxsub{position:absolute;left:238px;top:0;width:212px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .ctxmenu .ctxsub .smh{font-size:10.5px;color:var(--dsw-alias-label-secondary);opacity:.72;padding:5px 9px 2px}

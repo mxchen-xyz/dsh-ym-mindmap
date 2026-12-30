@@ -51,6 +51,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 .mi.disabled:hover{background:transparent}
 .mi .badge{flex:none;font-size:10px;border-radius:999px;padding:0 6px;line-height:16px;background:var(--bg-2);color:var(--label-2)}
 .sep{height:1px;background:var(--border-1);margin:4px 6px}
+/* 编辑动作：同一行横向小按钮（不折叠、不弹二级） */
+.mmenu-row{display:flex;gap:2px;padding:2px 2px 4px}
+.mtile{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:transparent;border-radius:6px;padding:5px 2px;color:var(--label-1);font:inherit;cursor:pointer}
+.mtile:hover{background:var(--bg-2)}
+.mtile .ti{font-size:13px;line-height:1;color:var(--label-2)}
+.mtile .tl{font-size:10.5px;line-height:1.1;color:var(--label-2);white-space:nowrap}
 .mh{font-size:10.5px;color:var(--label-3);padding:5px 9px 2px;letter-spacing:.04em}
 
 /* 子菜单 */
@@ -107,7 +113,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <b>两个新能力</b>：<br>
   ① <b>把子导图重新拼接回原导图</b>：当前打开的是子导图时，在子导图的根（中心节点）上右键 → 「拼接回父导图」或「重新拼接到原导图」→ 把当前子图的整棵树挂回父图对应节点下（原来只有「前往 / 解绑」，没有“合并回原图”）。<br>
   ② <b>把节点以下的分支交给 AI</b>：任意节点右键 → 「AI 处理此分支…」→ 弹窗填“你想让 AI 做什么” → 发提示词给新会话；提示词只告诉 AI「读哪个节点 + 你的要求 + 边界」，<b>分支内容由 AI 自己用 mindmap_read 去读</b>（不塞进提示词、用户也无须知道提示词内容）。<br>
-  菜单项多了，所以重新分组为：<b>顶部打开 / 编辑 / 挂载 / AI / 节点设置 / 删除</b>，长列表一律收进 2–3 行二级菜单。
+  菜单项多了，所以重新分组为：<b>顶部打开 / 编辑 / 挂载 / AI / 节点设置 / 删除</b>。其中<b>编辑动作横排成一行小按钮</b>（改名/子节点/同级/父节点/折叠），其余长列表收进二级菜单。
 </div>
 
 <!-- ================= 1. 新版主菜单（含两个新入口） ================= -->
@@ -118,11 +124,13 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
     <div class="menu" role="menu" aria-label="v2 主菜单">
       <div class="ctx-now"><span class="dot"></span><span class="nm">dsh-ym-mindmap 思维导图</span></div>
       <div class="mh">编辑</div>
-      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
-      <button class="mi"><span class="ic">↥</span><span class="lb">父节点</span><span class="kb">Ctrl+↵</span></button>
-      <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
+      <div class="mmenu-row" role="group" aria-label="编辑动作">
+        <button class="mtile" title="改名 F2"><span class="ti">✎</span><span class="tl">改名</span></button>
+        <button class="mtile" title="子节点 Tab"><span class="ti">＋</span><span class="tl">子节点</span></button>
+        <button class="mtile" title="同级节点 Enter"><span class="ti">＋</span><span class="tl">同级</span></button>
+        <button class="mtile" title="父节点 Ctrl+Enter"><span class="ti">↥</span><span class="tl">父节点</span></button>
+        <button class="mtile" title="折叠"><span class="ti">−</span><span class="tl">折叠</span></button>
+      </div>
       <div class="sep"></div>
       <div class="mh">挂载</div>
       <button class="mi"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="arrow">▸</span></button>
@@ -150,11 +158,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <button class="mi accent"><span class="ic">👁</span><span class="lb">打开（预览 / 编辑）</span><span class="kb">↵</span></button>
       <div class="sep"></div>
       <div class="mh">编辑</div>
-      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
-      <button class="mi"><span class="ic">↥</span><span class="lb">父节点</span><span class="kb">Ctrl+↵</span></button>
-      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑文档</span></button>
+      <div class="mmenu-row" role="group" aria-label="编辑动作">
+        <button class="mtile" title="改名 F2"><span class="ti">✎</span><span class="tl">改名</span></button>
+        <button class="mtile" title="子节点 Tab"><span class="ti">＋</span><span class="tl">子节点</span></button>
+        <button class="mtile" title="同级节点 Enter"><span class="ti">＋</span><span class="tl">同级</span></button>
+        <button class="mtile" title="父节点 Ctrl+Enter"><span class="ti">↥</span><span class="tl">父节点</span></button>
+        <button class="mtile" title="折叠"><span class="ti">−</span><span class="tl">折叠</span></button>
+      </div>
+      <div class="sep"></div>      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑文档</span></button>
       <div class="sep"></div>
       <div class="mh">挂载</div>
       <div class="mi disabled"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="kb">已绑定</span></div>
@@ -182,11 +193,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <button class="mi accent"><span class="ic">⤵</span><span class="lb">重新拼接到原导图</span><span class="badge">合并</span></button>
       <div class="sep"></div>
       <div class="mh">编辑</div>
-      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
-      <button class="mi"><span class="ic">↥</span><span class="lb">父节点</span><span class="kb">Ctrl+↵</span></button>
-      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑子导图</span></button>
+      <div class="mmenu-row" role="group" aria-label="编辑动作">
+        <button class="mtile" title="改名 F2"><span class="ti">✎</span><span class="tl">改名</span></button>
+        <button class="mtile" title="子节点 Tab"><span class="ti">＋</span><span class="tl">子节点</span></button>
+        <button class="mtile" title="同级节点 Enter"><span class="ti">＋</span><span class="tl">同级</span></button>
+        <button class="mtile" title="父节点 Ctrl+Enter"><span class="ti">↥</span><span class="tl">父节点</span></button>
+        <button class="mtile" title="折叠"><span class="ti">−</span><span class="tl">折叠</span></button>
+      </div>
+      <div class="sep"></div>      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑子导图</span></button>
       <div class="sep"></div>
       <div class="mh">交给 AI</div>
       <button class="mi ai"><span class="ic">✦</span><span class="lb">AI 处理此分支…</span><span class="arrow">▸</span></button>
@@ -326,7 +340,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 <table style="border-collapse:collapse;font-size:12.5px;max-width:980px;width:100%">
   <tr style="text-align:left;color:var(--label-2)"><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">项</th><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">规格</th></tr>
   <tr><td style="padding:6px 8px"><b>宽度</b></td><td style="padding:6px 8px">固定 236px（含长文案的项用省略号）；行高 28px；图标列 18px、标签列 flex、快捷键/▸ 靠右</td></tr>
-  <tr><td style="padding:6px 8px"><b>分组</b></td><td style="padding:6px 8px">编辑（改名/子节点/同级/父节点/折叠）→ 挂载（挂文件/绑会话/新建子导图）→ 交给 AI（AI 处理此分支）→ 节点（主题色）→ 删除。分组之间 <code>.sep</code>，组标题 <code>.mh</code> 灰字 10.5px</td></tr>
+  <tr><td style="padding:6px 8px"><b>分组</b></td><td style="padding:6px 8px">编辑动作<b>横排一行小按钮</b>（改名/子节点/同级/父节点/折叠，图标+文字）→ 挂载（挂文件/绑会话/新建子导图）→ 交给 AI（AI 处理此分支）→ 节点（主题色）→ 删除。分组之间 <code>.sep</code>，组标题 <code>.mh</code> 灰字 10.5px</td></tr>
   <tr><td style="padding:6px 8px"><b>顶部上下文</b></td><td style="padding:6px 8px">一行当前节点名（可带 📄/👤/🧭/颜色点），让用户确认“改的是哪个节点”</td></tr>
   <tr><td style="padding:6px 8px"><b>AI 眼</b></td><td style="padding:6px 8px">「交给 AI」组用紫色（品牌没有 AI 色，暂定 <code>#7a4dd8</code>）区分；hover 淡紫 <code>#f3edfd</code></td></tr>
   <tr><td style="padding:6px 8px"><b>危险项</b></td><td style="padding:6px 8px">删除（底部）、解绑（编辑组底部）标红 <code>--error</code>；hover <code>#fdecec</code></td></tr>
