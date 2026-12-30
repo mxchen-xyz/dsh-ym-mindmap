@@ -13,6 +13,7 @@ import { memberSessions, readWorkspaceMap, writeWorkspaceMap, workspaceDir, getW
 import { listDocs, readDocRaw, saveDocRaw } from './docs.js'
 import { readChildMap, writeChildMap, createChildMap } from './maps.js'
 import { addChild, addSibling, addParent, renameNode, removeNode, reparent, toggleFold, cloneTree } from '../client/lib/treeOps.js'
+import { TOOL_PREFIX } from '../shared/constants.js'
 
 /** 去掉节点 markers 里的 ref 记号（doc:/session:/map:/map-summary:），保留其它（fold/left/…）。 */
 export function stripRefMarkers(node) {
@@ -129,7 +130,7 @@ const BIND_OUTPUT = {
 /** 造出全部工具定义（ctx 依赖注入）。 */
 export function createTools(ctx) {
   const wsOf = (workspaceId, exec) => resolveWorkspace(ctx, workspaceId, exec)
-  return [
+  const defs = [
     {
       name: 'mindmap_doc_list',
       description: '列工作区里的 .md 文档（返回 path 列表），用于给节点挂文档。根目录过满时可传 dir 缩到某个子目录。',
@@ -327,6 +328,8 @@ export function createTools(ctx) {
       },
     },
   ]
+  // dev 身份：工具名加 TOOL_PREFIX，避免与正式包同名注册冲突（TOOL_PREFIX 在 main 上不存在 → 保持原名）。
+  return TOOL_PREFIX ? defs.map((d) => ({ ...d, name: d.name.replace(/^mindmap_/, TOOL_PREFIX) })) : defs
 }
 
 export { parseMarkdown }

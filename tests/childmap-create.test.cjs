@@ -78,8 +78,11 @@ function fakeReq(method, url, body) {
 
   // ── 工具 mindmap_map_create：建子图 + 挂到节点（写 mapRef） ──
   const tools = await import(pathToFileURL(path.join(root, 'src', 'host', 'tools.js')).href)
+  const { TOOL_PREFIX: _TP } = await import(pathToFileURL(path.join(root, 'src', 'shared', 'constants.js')).href)
+  const T = _TP || 'mindmap_'
+
   const defs = tools.createTools(ctx)
-  const mk = defs.find((d) => d.name === 'mindmap_map_create')
+  const mk = defs.find((d) => d.name === T + 'map_create')
   assert.ok(mk, '应有 mindmap_map_create 工具')
   const t = await mk.execute({ workspaceId: 'w1', nodeId: rid }, {})
   assert.equal(t.ok, true)
