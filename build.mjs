@@ -12,7 +12,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(fileURLToPath(import.meta.url))
-const PLUGIN_ID = 'dsh-ym-mindmap'
+const PLUGIN_ID = 'dsh-ym-mindmap-dev'
 const outFile = join(root, 'lib', 'client.js')
 
 const meJsPath = join(root, 'node_modules', 'mind-elixir', 'dist', 'MindElixir.js')

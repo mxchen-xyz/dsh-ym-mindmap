@@ -3,10 +3,10 @@
  */
 
 /** 路由前缀（ctx.webServer.register({ kind: 'prefix' })）。 */
-export const BASE = '/dsh-ym-mindmap'
+export const BASE = '/dsh-ym-mindmap-dev'
 
 /** 插件 id（cordis 行 id、slot 归属）。 */
-export const PLUGIN_ID = 'dsh-ym-mindmap'
+export const PLUGIN_ID = 'dsh-ym-mindmap-dev'
 
 /** 导图文件相对工作区根的路径（一个工作区只有一张）。 */
 export const MAP_FILE = '.dsh/mindmap.md'
@@ -35,12 +35,12 @@ export const SESSION_STATE = {
 /** conversation.view 注册信息。 */
 export const VIEW_SLOT = {
   name: 'conversation.view',
-  id: 'mindmap',
-  order: 5,
+  id: 'mindmap-dev',
+  order: 6,
 }
 
 /** i18n 命名空间。 */
-export const NS = 'mindmap.docs'
+export const NS = 'mindmap.docs.dev'
 
 /** 新建导图的中心节点文字。 */
 export const NEW_TOPIC = '新主题'

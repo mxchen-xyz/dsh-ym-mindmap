@@ -7,12 +7,11 @@
  */
 const { registerConversationView } = require('./slots/conversationView.js')
 const { createMindMapView } = require('./components/MindMapView.jsx')
+const { PLUGIN_ID, NS } = require('../shared/constants.js')
 const zh = require('../../locale/zh.json')
 const en = require('../../locale/en.json')
 const mindmapCss = require('./styles/mindmap.css')
 const previewPortCss = require('./styles/preview-port.css')
-
-const NS = 'mindmap.docs'
 
 function lookup(dict, key) {
   return String(key).split('.').reduce((acc, k) => (acc == null ? acc : acc[k]), dict)
@@ -21,11 +20,11 @@ function lookup(dict, key) {
 /** 注入本插件的 <style data-plugin="dsh-ym-mindmap">，返回 cleanup。 */
 function injectStyles() {
   if (typeof document === 'undefined') return () => {}
-  const id = 'dsh-ym-mindmap/styles'
+  const id = PLUGIN_ID + '/styles'
   const existing = document.querySelector(`style[data-plugin-css="${id}"]`)
   if (existing) return () => {}
   const tag = document.createElement('style')
-  tag.dataset.plugin = 'dsh-ym-mindmap'
+  tag.dataset.plugin = PLUGIN_ID
   tag.dataset.pluginCss = id
   tag.textContent = mindmapCss + '\n' + previewPortCss
   document.head.appendChild(tag)
@@ -37,7 +36,7 @@ function apply(ctx) {
   try { ctx.locale?.register?.(NS, { zh, en }) } catch (e) { /* ignore */ }
   // 样式：ctx.effect 里注册（卸载时清）
   try {
-    if (ctx.effect) ctx.effect(() => injectStyles(), 'dsh-ym-mindmap styles')
+    if (ctx.effect) ctx.effect(() => injectStyles(), PLUGIN_ID + ' styles')
     else injectStyles()
   } catch (e) { /* ignore */ }
   let MindMapView = undefined
