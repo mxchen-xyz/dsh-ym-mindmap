@@ -19,6 +19,7 @@ import { createHistory } from '../lib/history.js'
 import { shortcutOf } from '../lib/shortcuts.js'
 import { stateOf as sessionStateOf } from '../lib/sessionState.js'
 import { sessionFileAddress } from '../lib/fileAddress.js'
+import { buildBranchPrompt, countSubtree } from '../lib/branchPrompt.js'
 
 export function isHttpUrl(url) { return /^https?:\/\//i.test(String(url ?? '')) }
 
@@ -191,7 +192,7 @@ export function createMindMapView(React, extras = {}) {
         genNote ? h('div', { className: 'mmd-toast' }, genNote) : null)
     }
     return h('div', { className: 'dsh-ym-mindmap-root', ref: rootRef },
-      h(MindMapCanvas, { React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessionStatus, sessionId, onReload: () => setTick((n) => n + 1) }))
+      h(MindMapCanvas, { React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessions, sessionStatus, sessionId, onReload: () => setTick((n) => n + 1) }))
   }
 }
 
@@ -211,7 +212,7 @@ export function EmptyStateView({ React, onCreate, onGenerate, t }) {
 }
 
 // ── 画布（preview 的 .canvas + .canvastop）──────────────────────
-export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessionStatus, sessionId, onReload }) {
+export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessions, sessionStatus, sessionId, onReload }) {
   const h = React.createElement
   const canvasRef = React.useRef(null)
   const worldRef = React.useRef(null)
@@ -227,6 +228,8 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   const [sessModal, setSessModal] = React.useState(null) // {sessionId, loading, data|error}
   const [renaming, setRenaming] = React.useState(null)  // {id, value}
   const [panel, setPanel] = React.useState(null)       // {type:'doc'|'sess', nodeId}
+  const [aiBusy, setAiBusy] = React.useState(false)
+  const [aiError, setAiError] = React.useState('')
   const [missing, setMissing] = React.useState(null)   // {nodeId, path}
   const [notice, setNotice] = React.useState('')
   const [exportState, setExportState] = React.useState(null) // {pct, text, error}
@@ -789,6 +792,31 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     if (color) n.markers.push('color:' + color)
     commit(next)
   }
+  // 「AI 处理此分支」：自动组提示词 → 新建会话 → 把提示词作为第一条消息发出
+  const sendAiBranch = async (node, requirement, trail) => {
+    if (!node || aiBusy) return
+    setAiError('')
+    try {
+      if (!uiWorkspace || typeof uiWorkspace.connectWorkspace !== 'function') { setAiError('当前没有 uiWorkspace 服务，无法新建会话'); return }
+      const prompt = buildBranchPrompt(node, requirement, { path: trail, workspaceId })
+      setAiBusy(true)
+      const sid = await uiWorkspace.connectWorkspace(workspaceId)
+      if (typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sid)
+      const scoped = sessions && typeof sessions.scope === 'function' ? sessions.scope(sid) : undefined
+      const conv = scoped && typeof scoped.get === 'function' ? scoped.get('conversation') : undefined
+      if (!conv || typeof conv.send !== 'function') {
+        setAiError('会话已新建，但发送提示词失败：没有 conversation 服务')
+        return
+      }
+      await conv.send(prompt)
+      setPanel(null)
+      setNotice('已新建会话并发送提示词（AI 会先读取该分支）')
+    } catch (e) {
+      setAiError('发送失败：' + (e && e.message ? e.message : e))
+    } finally {
+      setAiBusy(false)
+    }
+  }
   const onMenuAction = (act, arg) => {
     if (!ctx) return
     const id = ctx.id
@@ -805,6 +833,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       case 'bindDoc': setPanel({ type: 'doc', nodeId: id }); break
       case 'bindSess': setPanel({ type: 'sess', nodeId: id }); break
       case 'createMap': doCreateChildMap(id); break
+      case 'aiBranch': setPanel({ type: 'ai', nodeId: id }); break
       case 'unbindDoc': doUnbindDoc(id); break
       case 'unbindSess': doUnbindSess(id); break
       case 'unbindMap': doUnbindMap(id); break
@@ -940,6 +969,30 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     // 绑文档 / 绑会话 面板
     panel && panel.type === 'doc' ? h(BindDocPanel, { React, workspaceId, nodeId: panel.nodeId, onPick: (p, meta) => { bindDocLocal(panel.nodeId, p, meta); setPanel(null) }, onPickUrl: (u, meta) => { bindDocUrl(panel.nodeId, u, meta); setPanel(null) }, onClose: () => setPanel(null) }) : null,
     panel && panel.type === 'sess' ? h(BindSessionPanel, { React, sessions: liveSessions, nodeId: panel.nodeId, onPick: (sid) => { bindSession(panel.nodeId, sid); setPanel(null) }, onClose: () => setPanel(null) }) : null,
+    panel && panel.type === 'ai' ? (() => {
+      const aiNode = findNode(tree, panel.nodeId)
+      if (!aiNode) return null
+      const trail = (() => { // 根 → 该节点的标题链
+        const out = []
+        const seek = (n, acc) => {
+          const here = [...acc, bareRenameText(n.text) || '未命名']
+          if (n.id === aiNode.id) { out.push(...here); return true }
+          for (const c of n.children ?? []) if (seek(c, here)) return true
+          return false
+        }
+        seek(tree, [])
+        return out
+      })()
+      return h(AiBranchDialog, {
+        React, node: aiNode,
+        branchCount: countSubtree(aiNode),
+        pathTitles: trail,
+        busy: aiBusy,
+        error: aiError,
+        onClose: () => { if (!aiBusy) { setPanel(null); setAiError('') } },
+        onSend: (requirement) => sendAiBranch(aiNode, requirement, trail),
+      })
+    })() : null,
     // 改名输入
     renaming ? h('div', { className: 'mmd-rename', style: renameBoxStyle(renaming.id) },
       h('input', {
@@ -1017,6 +1070,9 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   const nodeRows = [
     { act: '__palette', icon: '🎨', label: '节点主题色', sub: true, subKey: 'palette' },
   ]
+  const aiRows = [
+    { act: 'aiBranch', icon: '✦', label: 'AI 处理此分支…', ai: true },
+  ]
   const dangerRow = { act: 'remove', icon: '🗑', label: '删除节点', kbd: 'Del', danger: true }
 
   const onClick = (e) => {
@@ -1031,7 +1087,7 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   }
 
   const rowEl = (r, i) => {
-    const cls = 'mi' + (r.danger ? ' danger' : '') + (r.accent ? ' accent' : '') + (r.disabled ? ' disabled' : '')
+    const cls = 'mi' + (r.danger ? ' danger' : '') + (r.accent ? ' accent' : '') + (r.ai ? ' ai' : '') + (r.disabled ? ' disabled' : '')
     return h('button', { key: r.act + i, type: 'button', role: 'menuitem', className: cls, 'data-act': r.disabled ? undefined : r.act, disabled: !!r.disabled },
       h('span', { className: 'ic' }, r.icon),
       h('span', { className: 'lb' }, r.label),
@@ -1066,6 +1122,7 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
     ) : null,
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '编辑动作' }, ...editRows.map(tileEl))),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), ...mountRows.map(rowEl)),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '交给 AI'), ...aiRows.map(rowEl)),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '节点'), ...nodeRows.map(rowEl)),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), rowEl(dangerRow, 0)),
     paletteEl,
@@ -1252,6 +1309,49 @@ export function BindSessionPanel({ React, sessions, nodeId, onPick, onClose }) {
             h('span', { className: 'bp-sub' }, stateText(s))))
         : h('div', { className: 'bp-empty' }, '当前工作区没有可选会话')),
     h('div', { className: 'bp-foot' }, h('button', { className: 'bp-btn', onClick: onClose }, '取消')),
+  )
+}
+
+// ── AI 处理此分支（弹窗：节点名 + 「你想让 AI 做什么？」 + 取消 / 发给 AI）────
+// 提示词只含节点身份 + 用户要求 + 约束；分支内容由 AI 自己用 mindmap_read 读。
+export function AiBranchDialog({ React, node, branchCount, pathTitles, busy, error, onSend, onClose }) {
+  const h = React.createElement
+  const [text, setText] = React.useState('')
+  const taRef = React.useRef(null)
+  const name = bareRenameText(node?.text) || '未命名节点'
+  React.useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose?.() }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [busy])
+  React.useEffect(() => { try { taRef.current && taRef.current.focus() } catch { /* ignore */ } }, [])
+  const canSend = !!text.trim() && !busy
+  const send = () => { if (canSend) onSend(text.trim()) }
+  return h('div', { className: 'mmd-bindpanel mmd-aidialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'AI 处理此分支' },
+    h('div', { className: 'bp-hdr' }, '✦ AI 处理此分支'),
+    h('div', { className: 'bp-ai-node' },
+      h('span', { className: 'bp-ai-nm' }, '节点：', h('b', null, name)),
+      h('span', { className: 'bp-ai-count' }, `分支 ${branchCount} 个节点`),
+    ),
+    h('div', { className: 'bp-ai-body' },
+      h('label', { className: 'bp-ai-label' }, '你想让 AI 做什么？'),
+      h('textarea', {
+        ref: taRef,
+        className: 'bp-input bp-ai-input',
+        rows: 4,
+        placeholder: '例：按这些节点补一份实施方案，别改我原来的标题；或：把这几个分支合并成一个更清晰的分类',
+        value: text,
+        disabled: busy,
+        onChange: (e) => setText(e.target.value),
+        onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send() } },
+      }),
+      h('div', { className: 'bp-hint' }, '必填。AI 会先读取这个节点下面所有节点，再结合你的要求执行。'),
+      error ? h('div', { className: 'bp-hint bp-hint-err' }, error) : null,
+    ),
+    h('div', { className: 'bp-foot' },
+      h('button', { className: 'bp-btn', onClick: onClose, disabled: busy }, '取消'),
+      h('button', { className: 'bp-btn primary', onClick: send, disabled: !canSend }, busy ? '正在发送…' : '发给 AI'),
+    ),
   )
 }
 
