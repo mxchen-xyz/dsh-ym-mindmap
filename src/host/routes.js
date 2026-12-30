@@ -27,8 +27,10 @@ import { readChildMap, writeChildMap, createChildMap } from './maps.js'
 import { llmSummarize, localSummary } from './docSummary.js'
 import { excelPreview, wordPreview } from './officePreview.js'
 import { buildExportZip } from './exportHtml.js'
+import { VERSION as PKG_VERSION } from './version.js'
 
-export const VERSION = '1.0.5'
+// 版本号唯一来源：package.json 的 version（发布时只改 package.json）。
+export const VERSION = PKG_VERSION
 
 export function sendJson(res, body, status = 200) {
   const payload = Buffer.from(JSON.stringify(body))
