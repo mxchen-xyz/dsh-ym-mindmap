@@ -1068,7 +1068,7 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
     : k === 'sess' ? { act: 'unbindSess', icon: '🔗', label: '解绑会话', danger: true }
     : k === 'map' ? { act: 'unbindMap', icon: '🔗', label: '解绑子导图', danger: true } : null
   const nodeRows = [
-    { act: '__palette', icon: '🎨', label: '节点主题色', sub: true, subKey: 'palette' },
+    { act: '__palette', icon: '🎨', label: '节点主题色' },
   ]
   const aiRows = [
     { act: 'aiBranch', icon: '✦', label: 'AI 处理此分支…', ai: true },
@@ -1095,19 +1095,27 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
       r.sub ? h('span', { className: 'arrow' }, '▸') : null,
     )
   }
-  // 编辑动作：同一行横向小按钮（图标在上、文字在下），不折叠、不弹二级
-  const tileEl = (r) => h('button', { key: r.act, type: 'button', className: 'mtile', 'data-act': r.act, title: r.kbd ? `${r.label} ${r.kbd}` : r.label },
+  // 横排小按钮（图标在上、文字在下）：编辑 / 挂载 / 交给 AI / 节点 都用它
+  const tileEl = (r) => h('button', {
+    key: r.act, type: 'button',
+    className: 'mtile' + (r.danger ? ' danger' : '') + (r.accent ? ' accent' : '') + (r.ai ? ' ai' : '') + (r.disabled ? ' disabled' : '') + (r.on ? ' on' : ''),
+    'data-act': r.disabled ? undefined : r.act,
+    disabled: !!r.disabled,
+    title: r.note ? `${r.label}（${r.note}）` : (r.kbd ? `${r.label} ${r.kbd}` : r.label),
+  },
     h('span', { className: 'ti' }, r.icon),
     h('span', { className: 'tl' }, r.label),
+    r.note ? h('span', { className: 'tn' }, r.note) : null,
   )
-  const paletteEl = sub === 'palette' ? h('div', { className: 'ctxsub', key: 'palette' },
+  // 节点主题色：点击后在菜单内（下方）展开色板，不走右侧浮层子菜单
+  const paletteEl = sub === 'palette' ? h('div', { className: 'ctxpalette', key: 'palette' },
     h('div', { className: 'smh' }, '选一个节点主题色'),
     h('div', { key: 'pw', className: 'ctxswatch' },
       ['#e64553', '#fe640b', '#df8e1d', '#40a02b', '#209fb5', '#1e66f5', '#8839ef', '#ea76cb', '#dd7878', '#7287fd'].map((col) =>
         h('button', { key: col, type: 'button', 'data-color': col, title: col, className: 'ctxcolor', 'aria-label': col, style: { background: col } })),
     ),
-    colored ? [h('div', { key: 'sep', className: 'sep' }), h('button', { key: 'pb', type: 'button', className: 'mi danger', 'data-act': 'clearColor' },
-      h('span', { className: 'ic' }, '🚫'), h('span', { className: 'lb' }, '清除主题色'))] : null,
+    colored ? h('button', { key: 'pb', type: 'button', className: 'mi danger', 'data-act': 'clearColor' },
+      h('span', { className: 'ic' }, '🚫'), h('span', { className: 'lb' }, '清除主题色')) : null,
   ) : null
 
   return h('div', { className: 'ctxmenu show', role: 'menu', style: { position: 'fixed', left: Math.min(x, (window.innerWidth || 1200) - 244) + 'px', top: Math.min(y, (window.innerHeight || 800) - 420) + 'px' }, onClick },
@@ -1121,11 +1129,11 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
       ...(unbindRow ? [h('div', { key: 'sep-unbind', className: 'sep' }), rowEl(unbindRow, 0)] : []),
     ) : null,
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '编辑动作' }, ...editRows.map(tileEl))),
-    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), ...mountRows.map(rowEl)),
-    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '交给 AI'), ...aiRows.map(rowEl)),
-    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '节点'), ...nodeRows.map(rowEl)),
-    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), rowEl(dangerRow, 0)),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '挂载' }, ...mountRows.map(tileEl))),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '交给 AI'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '交给 AI' }, ...aiRows.map(tileEl))),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '节点'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '节点' }, ...nodeRows.map(tileEl))),
     paletteEl,
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), rowEl(dangerRow, 0)),
   )
 }
 

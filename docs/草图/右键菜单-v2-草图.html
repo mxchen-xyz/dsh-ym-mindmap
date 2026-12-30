@@ -57,6 +57,19 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 .mtile:hover{background:var(--bg-2)}
 .mtile .ti{font-size:13px;line-height:1;color:var(--label-2)}
 .mtile .tl{font-size:10.5px;line-height:1.1;color:var(--label-2);white-space:nowrap}
+.mtile .tn{font-size:9.5px;line-height:1.1;color:var(--label-2);opacity:.75;white-space:nowrap}
+.mtile.ai{color:#7a4dd8}
+.mtile.ai .ti{color:#7a4dd8}
+.mtile.ai:hover{background:#f3edfd}
+.mtile.accent{color:var(--brand)}
+.mtile.accent .ti{color:var(--brand)}
+.mtile.danger{color:var(--error)}
+.mtile.danger .ti{color:var(--error)}
+.mtile.disabled{opacity:.42;cursor:default}
+.mtile.disabled:hover{background:transparent}
+.mtile.on{background:var(--bg-2)}
+/* 节点主题色：点击后在下方展开 */
+.ctxpalette{margin:2px 4px 4px;padding:4px 4px 2px;border-top:1px solid var(--border-1)}
 .mh{font-size:10.5px;color:var(--label-3);padding:5px 9px 2px;letter-spacing:.04em}
 
 /* 子菜单 */
@@ -113,7 +126,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <b>两个新能力</b>：<br>
   ① <b>把子导图重新拼接回原导图</b>：当前打开的是子导图时，在子导图的根（中心节点）上右键 → 「拼接回父导图」或「重新拼接到原导图」→ 把当前子图的整棵树挂回父图对应节点下（原来只有「前往 / 解绑」，没有“合并回原图”）。<br>
   ② <b>把节点以下的分支交给 AI</b>：任意节点右键 → 「AI 处理此分支…」→ 弹窗填“你想让 AI 做什么” → 发提示词给新会话；提示词只告诉 AI「读哪个节点 + 你的要求 + 边界」，<b>分支内容由 AI 自己用 mindmap_read 去读</b>（不塞进提示词、用户也无须知道提示词内容）。<br>
-  菜单项多了，所以重新分组为：<b>顶部打开 / 编辑 / 挂载 / AI / 节点设置 / 删除</b>。其中<b>编辑动作横排成一行小按钮</b>（改名/子节点/同级/父节点/折叠），其余长列表收进二级菜单。
+  菜单项多了，所以重新分组为：<b>顶部打开 / 编辑 / 挂载 / AI / 节点 / 删除</b>。**每组都横排成一行小按钮**（图标在上、文字在下）；节点主题色点击后在<b>下方</b>展开色板（不再浮侧边）。
 </div>
 
 <!-- ================= 1. 新版主菜单（含两个新入口） ================= -->
@@ -133,15 +146,29 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       </div>
       <div class="sep"></div>
       <div class="mh">挂载</div>
-      <button class="mi"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="arrow">▸</span></button>
-      <button class="mi"><span class="ic">👤</span><span class="lb">绑会话…</span><span class="arrow">▸</span></button>
-      <button class="mi"><span class="ic">🧭</span><span class="lb">新建子导图</span></button>
+      <div class="mmenu-row" role="group" aria-label="挂载">
+        <button class="mtile" title="挂文件"><span class="ti">📄</span><span class="tl">挂文件</span></button>
+        <button class="mtile" title="绑会话"><span class="ti">👤</span><span class="tl">绑会话</span></button>
+        <button class="mtile" title="新建子导图"><span class="ti">🧭</span><span class="tl">子导图</span></button>
+      </div>
       <div class="sep"></div>
       <div class="mh">交给 AI</div>
-      <button class="mi ai"><span class="ic">✦</span><span class="lb">AI 处理此分支…</span></button>
+      <div class="mmenu-row" role="group" aria-label="交给 AI">
+        <button class="mtile ai" title="AI 处理此分支"><span class="ti">✦</span><span class="tl">AI 处理此分支</span></button>
+      </div>
       <div class="sep"></div>
       <div class="mh">节点</div>
-      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <div class="mmenu-row" role="group" aria-label="节点">
+        <button class="mtile on" title="节点主题色"><span class="ti">🎨</span><span class="tl">主题色</span></button>
+      </div>
+      <div class="ctxpalette">
+        <div class="smh">选一个节点主题色</div>
+        <div class="swatches" style="padding:4px 6px">
+          <i style="background:#e64553"></i><i style="background:#fe640b"></i><i style="background:#df8e1d"></i><i style="background:#40a02b"></i><i style="background:#209fb5"></i>
+          <i style="background:#1e66f5"></i><i style="background:#8839ef"></i><i style="background:#ea76cb"></i><i style="background:#dd7878"></i><i style="background:#7287fd"></i>
+        </div>
+        <button class="mi danger"><span class="ic">🚫</span><span class="lb">清除主题色</span></button>
+      </div>
       <div class="sep"></div>
       <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
     </div>
@@ -168,14 +195,21 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <div class="sep"></div>      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑文档</span></button>
       <div class="sep"></div>
       <div class="mh">挂载</div>
-      <div class="mi disabled"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="kb">已绑定</span></div>
-      <div class="mi disabled"><span class="ic">👤</span><span class="lb">绑会话…</span><span class="kb">互斥</span></div>
-      <button class="mi"><span class="ic">🧭</span><span class="lb">新建子导图</span></button>
+      <div class="mmenu-row" role="group" aria-label="挂载">
+        <button class="mtile disabled" title="已绑定"><span class="ti">📄</span><span class="tl">挂文件</span><span class="tn">已绑定</span></button>
+        <button class="mtile disabled" title="互斥"><span class="ti">👤</span><span class="tl">绑会话</span><span class="tn">互斥</span></button>
+        <button class="mtile"><span class="ti">🧭</span><span class="tl">子导图</span></button>
+      </div>
       <div class="sep"></div>
       <div class="mh">交给 AI</div>
-      <button class="mi ai"><span class="ic">✦</span><span class="lb">AI 处理此分支…</span></button>
+      <div class="mmenu-row" role="group" aria-label="交给 AI">
+        <button class="mtile ai"><span class="ti">✦</span><span class="tl">AI 处理此分支</span></button>
+      </div>
       <div class="sep"></div>
-      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <div class="mh">节点</div>
+      <div class="mmenu-row" role="group" aria-label="节点">
+        <button class="mtile"><span class="ti">🎨</span><span class="tl">主题色</span></button>
+      </div>
       <div class="sep"></div>
       <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
     </div>
@@ -203,9 +237,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <div class="sep"></div>      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑子导图</span></button>
       <div class="sep"></div>
       <div class="mh">交给 AI</div>
-      <button class="mi ai"><span class="ic">✦</span><span class="lb">AI 处理此分支…</span></button>
+      <div class="mmenu-row" role="group" aria-label="交给 AI">
+        <button class="mtile ai"><span class="ti">✦</span><span class="tl">AI 处理此分支</span></button>
+      </div>
       <div class="sep"></div>
-      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <div class="mh">节点</div>
+      <div class="mmenu-row" role="group" aria-label="节点">
+        <button class="mtile"><span class="ti">🎨</span><span class="tl">主题色</span></button>
+      </div>
       <div class="sep"></div>
       <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
     </div>
@@ -345,7 +384,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <tr><td style="padding:6px 8px"><b>AI 眼</b></td><td style="padding:6px 8px">「交给 AI」组用紫色（品牌没有 AI 色，暂定 <code>#7a4dd8</code>）区分；hover 淡紫 <code>#f3edfd</code></td></tr>
   <tr><td style="padding:6px 8px"><b>危险项</b></td><td style="padding:6px 8px">删除（底部）、解绑（编辑组底部）标红 <code>--error</code>；hover <code>#fdecec</code></td></tr>
   <tr><td style="padding:6px 8px"><b>互斥置灰</b></td><td style="padding:6px 8px">已绑文档时，挂载组的「挂文件…/绑会话…」置灰并标「已绑定」；已绑会话/子图同理</td></tr>
-  <tr><td style="padding:6px 8px"><b>二级菜单</b></td><td style="padding:6px 8px">主题色（色板 + 清除）、AI 处理此分支（进入弹窗，不是子菜单；▸ 只在有子菜单时显示）</td></tr>
+  <tr><td style="padding:6px 8px"><b>主题色展开</b></td><td style="padding:6px 8px">点「🎨 主题色」在<b>菜单内下方</b>展开色板（含清除）；不浮侧边、不弹二级。AI 处理此分支进入弹窗（不是子菜单）</td></tr>
   <tr><td style="padding:6px 8px"><b>弹窗</b></td><td style="padding:6px 8px">AI 弹窗宽 ≤ 560px：标题 + 节点名/分支数徽标 + 必填 textarea（「你想让 AI 做什么？」）+ 取消 / 发给 AI。<b>不提供</b>圈选范围、上下文预览或“生成并预览提示词”按钮 —— 分支内容由程序自动带上</td></tr>
   <tr><td style="padding:6px 8px"><b>拼接弹窗</b></td><td style="padding:6px 8px">宽 420px：说明“子图 → 原导图哪个节点下” + 两种合并方式（radio）+ 是否保留「子导图」节点 + 取消/合并</td></tr>
 </table>
