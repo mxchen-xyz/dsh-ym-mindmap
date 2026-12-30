@@ -26,14 +26,17 @@ export function stripRefMarkers(node) {
  * 绑定：在导图里找到节点 → 写 docRef / sessionRef / mapRef 记号 → 写回。
  * 返回 { ok, path, nodeId }。
  */
-export async function bindDocTree(workspace, { nodeId, docPath, url }) {
+export async function bindDocTree(workspace, { nodeId, docPath, url, title, preview }) {
   const map = await readWorkspaceMap(workspace)
   if (!map.exists) throw new Error('mindmap not found')
   const node = findNode(map.tree, nodeId)
   if (!node) throw new Error('node not found')
   stripRefMarkers(node)
-  if (docPath) node.docRef = { kind: 'local', path: String(docPath) }
-  else if (url) node.docRef = { kind: 'url', url: String(url) }
+  const meta = {}
+  if (typeof title === 'string' && title.trim()) meta.title = title.trim()
+  if (typeof preview === 'string' && preview.trim()) meta.preview = preview.trim()
+  if (docPath) node.docRef = { kind: 'local', path: String(docPath), ...meta }
+  else if (url) node.docRef = { kind: 'url', url: String(url), ...meta }
   node.sessionRef = null
   node.mapRef = null
   await writeWorkspaceMap(workspace, renderMarkdown(map.tree))
@@ -67,17 +70,62 @@ export async function unbindTreeNode(workspace, { nodeId }) {
 }
 
 /** 给节点挂子导图（写 mapRef → %%map:<mapId>%% 记号）。 */
-export async function bindMapTree(workspace, { nodeId, mapId }) {
+export async function bindMapTree(workspace, { nodeId, mapId, title, preview }) {
   const map = await readWorkspaceMap(workspace)
   if (!map.exists) throw new Error('mindmap not found')
   const node = findNode(map.tree, nodeId)
   if (!node) throw new Error('node not found')
   stripRefMarkers(node)
-  node.mapRef = { mapId: String(mapId) }
+  const ref = { mapId: String(mapId) }
+  // 子导图卡片的「标题 / 缩略图预览」也可手改或由 AI 改：title → mapRef.title（缺省 ≡ 子图根节点文字），summary → mapRef.summary
+  if (typeof title === 'string' && title.trim()) ref.title = title.trim()
+  if (typeof preview === 'string' && preview.trim()) ref.summary = preview.trim()
+  node.mapRef = ref
   node.docRef = null
   node.sessionRef = null
   await writeWorkspaceMap(workspace, renderMarkdown(map.tree))
   return { ok: true, path: map.path, nodeId }
+}
+
+/**
+ * 只改已绑定节点的「标题 / 缩略图预览」（不动绑定目标本身）：
+ *   · 文档节点 docRef.title / docRef.preview（两种 kind 都行；空串 = 清掉改过的值，回到默认）
+ *   · 子导图节点 mapRef.title / mapRef.summary（空串 = 清掉，title 缺省退回子图根节点文字）
+ * 节点没绑定文档/子导图 → 报错，让模型先 bind。
+ */
+export async function updateNodeMetaTree(workspace, { nodeId, title, preview }) {
+  const map = await readWorkspaceMap(workspace)
+  if (!map.exists) throw new Error('mindmap not found')
+  const node = findNode(map.tree, nodeId)
+  if (!node) throw new Error('node not found')
+  // 旧的 doc-title / doc-preview 记号也挂在 node.markers 上；先清掉，再按 docRef 的新值由 renderMarkdown 重建，
+  // 否则清空后旧记号会原样写回、从 md 重新解析时又「复活」。
+  const drop = (re) => { node.markers = (node.markers ?? []).filter((m) => !re.test(String(m))) }
+  const applyMeta = (target, name, titleMarker, previewMarker) => {
+    if (typeof title === 'string') {
+      drop(titleMarker)
+      const t = title.trim()
+      if (t) target.title = t; else delete target.title
+    }
+    if (typeof preview === 'string') {
+      drop(previewMarker)
+      const p = preview.trim()
+      if (p) target[name] = p; else delete target[name]
+    }
+  }
+  if (node.docRef) {
+    applyMeta(node.docRef, 'preview', /^doc-title:/, /^doc-preview:/)
+  } else if (node.mapRef) {
+    applyMeta(node.mapRef, 'summary', /^map-title:/, /^map-summary:/)
+  } else {
+    throw new Error('node has no doc or map binding: ' + nodeId)
+  }
+  await writeWorkspaceMap(workspace, renderMarkdown(map.tree))
+  return {
+    ok: true, path: map.path, nodeId,
+    title: node.docRef ? (node.docRef.title ?? '') : (node.mapRef.title ?? ''),
+    preview: node.docRef ? (node.docRef.preview ?? '') : (node.mapRef.summary ?? ''),
+  }
 }
 
 function idsOf(tree) { const s = new Set(); const w = (n) => { if (!n) return; s.add(n.id); (n.children || []).forEach(w) }; w(tree); return s }
@@ -175,10 +223,17 @@ export function createTools(ctx) {
     },
     {
       name: 'mindmap_doc_bind',
-      description: '给节点挂文档（写 docRef → %%doc:…%% 记号）。path 为本地 md 相对路径，url 为在线地址。',
-      parameters: { type: 'object', properties: { workspaceId: wsParam, nodeId: nodeIdParam, path: { type: 'string' }, url: { type: 'string' } }, required: ['nodeId'] },
+      description: '给节点挂文档（写 docRef → %%doc:…%% 记号）；已绑定的节点再调用 = 更换文档。path 为本地文件相对路径，url 为在线地址（http/https）。可选 title / preview：自定义节点卡片的标题与缩略图预览文案（不传则用文件名 / 正文前两行 / 地址）。',
+      parameters: { type: 'object', properties: { workspaceId: wsParam, nodeId: nodeIdParam, path: { type: 'string' }, url: { type: 'string' }, title: { type: 'string', description: '节点卡片的标题（可选）' }, preview: { type: 'string', description: '节点卡片的缩略图预览文案（可选，一两行）' } }, required: ['nodeId'] },
       output: BIND_OUTPUT,
-      execute: async (a, exec) => bindDocTree(wsOf(a.workspaceId, exec), { nodeId: a.nodeId, docPath: a.path, url: a.url }),
+      execute: async (a, exec) => bindDocTree(wsOf(a.workspaceId, exec), { nodeId: a.nodeId, docPath: a.path, url: a.url, title: a.title, preview: a.preview }),
+    },
+    {
+      name: 'mindmap_doc_update_meta',
+      description: '改写已绑定节点（文档节点或子导图节点）的标题与缩略图预览，不动绑定目标本身。传 title / preview（可只传一个；空串 = 清掉改过的值回到默认）。',
+      parameters: { type: 'object', properties: { workspaceId: wsParam, nodeId: nodeIdParam, title: { type: 'string', description: '节点卡片标题（空串=清掉自定义标题）' }, preview: { type: 'string', description: '节点卡片缩略图预览文案（空串=清掉自定义预览）' } }, required: ['nodeId'] },
+      output: BIND_OUTPUT,
+      execute: async (a, exec) => updateNodeMetaTree(wsOf(a.workspaceId, exec), { nodeId: a.nodeId, title: a.title, preview: a.preview }),
     },
     {
       name: 'mindmap_doc_unbind',
@@ -240,10 +295,10 @@ export function createTools(ctx) {
     },
     {
       name: 'mindmap_map_bind',
-      description: '给节点挂子导图（写 mapRef → %%map:<mapId>%% 记号）。',
-      parameters: { type: 'object', properties: { workspaceId: wsParam, nodeId: nodeIdParam, mapId: { type: 'string' } }, required: ['nodeId', 'mapId'] },
+      description: '给节点挂子导图（写 mapRef → %%map:<mapId>%% 记号）。可选 title / preview：自定义子导图卡片的标题与缩略图预览（preview → mapRef.summary）。',
+      parameters: { type: 'object', properties: { workspaceId: wsParam, nodeId: nodeIdParam, mapId: { type: 'string' }, title: { type: 'string' }, preview: { type: 'string' } }, required: ['nodeId', 'mapId'] },
       output: BIND_OUTPUT,
-      execute: async (a, exec) => bindMapTree(wsOf(a.workspaceId, exec), { nodeId: a.nodeId, mapId: a.mapId }),
+      execute: async (a, exec) => bindMapTree(wsOf(a.workspaceId, exec), { nodeId: a.nodeId, mapId: a.mapId, title: a.title, preview: a.preview }),
     },
     {
       name: 'mindmap_map_create',

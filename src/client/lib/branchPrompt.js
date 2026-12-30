@@ -48,6 +48,7 @@ export function buildBranchPrompt(node, requirement, opts = {}) {
     `- 先读：用 mindmap_read 读取当前导图，定位「${name}」节点，再看它下面所有后代的内容（文本、note、挂载的文档/会话/子导图）；`,
     `- 再改：只改这个分支内的节点，不动无关节点；改完用 mindmap_save / mindmap_node 写回；`,
     `- **不要新增/创建任何节点或分支**（除非我在上面的要求里明确说了要新增/生成分支）；`,
+    `- 若我要改某个节点的标题/缩略图预览：用 mindmap_doc_update_meta（title / preview）写回；更换文档用 mindmap_doc_bind（path 或 url，可带 title / preview）；`,
     `- 如我的要求与该分支无关，先说明再问，别硬改。`,
   ].join('\n')
 }

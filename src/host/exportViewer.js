@@ -171,7 +171,7 @@ const CORE = `
       var html = nodeHtml(node, {
         depth: it.depth,
         index: it.depth === 1 ? (vtree.children || []).indexOf(node) : 0,
-        docInfo: node.docRef ? { title: (node.docRef.title || (node.docRef.path || node.docRef.url || '').split(/[\\/]/).pop() || '文档'), preview: '' } : undefined,
+        docInfo: node.docRef ? { title: (node.docRef.title || (node.docRef.path || node.docRef.url || '').split(/[\\/]/).pop() || '文档'), preview: node.docRef.preview || '' } : undefined,
         sessionTitle: node.sessionRef && P.sessions && P.sessions[node.sessionRef.sessionId] ? P.sessions[node.sessionRef.sessionId].title : undefined,
         activity: '', sessionStatus: undefined, updatedAt: undefined, cwd: P.cwd || '',
       })

@@ -211,6 +211,9 @@
 .mmd-bindpanel .bp-card{margin:4px 2px;padding:8px 10px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}
 .mmd-bindpanel .bp-card .bp-ct{font-weight:600}
 .mmd-bindpanel .bp-card .bp-cs{font-size:11.5px;color:var(--dsw-alias-label-secondary);margin-top:2px}
+.mmd-bindpanel .bp-meta-row{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+.mmd-bindpanel .bp-meta-lbl{font-size:11px;color:var(--dsw-alias-label-secondary)}
+.mmd-bindpanel .bp-meta-input{margin:0;resize:vertical}
 .mmd-bindpanel .bp-loading{padding:8px 10px;color:var(--dsw-alias-label-secondary)}
 /* 挂文件 · 目录树 + 新建 */
 .mmd-bindpanel{width:400px}

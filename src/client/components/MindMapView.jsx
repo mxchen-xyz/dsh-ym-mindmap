@@ -333,14 +333,14 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   }
   const bindDocLocal = (nodeId, path, meta) => {
     const next = cloneTree(tree); const n = findNode(next, nodeId); if (!n) return
-    n.docRef = { kind: 'local', path, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.summary ? { preview: meta.summary } : {}) }; n.sessionRef = null; n.mapRef = null
+    n.docRef = { kind: 'local', path, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.preview ? { preview: meta.preview } : {}) }; n.sessionRef = null; n.mapRef = null
     n.markers = (n.markers ?? []).filter((m) => !/^(doc:|session:|map:|map-summary:)/.test(m))
     commit(next)
   }
   const bindDocUrl = (nodeId, url, meta) => {
     if (!isHttpUrl(url)) { setNotice('只允许 http(s) 链接'); return }
     const next = cloneTree(tree); const n = findNode(next, nodeId); if (!n) return
-    n.docRef = { kind: 'url', url, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.summary ? { preview: meta.summary } : {}) }; n.sessionRef = null; n.mapRef = null
+    n.docRef = { kind: 'url', url, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.preview ? { preview: meta.preview } : {}) }; n.sessionRef = null; n.mapRef = null
     n.markers = (n.markers ?? []).filter((m) => !/^(doc:|session:|map:|map-summary:)/.test(m))
     commit(next)
   }
@@ -1010,7 +1010,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     // 会话弹窗（点会话节点）
     sessModal ? h(SessionModalView, { React, modal: sessModal, setModal: setSessModal, sessionTitle: sessionTitleOf(sessModal.sessionId), onOpenSession: openSessionById }) : null,
     // 绑文档 / 绑会话 面板
-    panel && panel.type === 'doc' ? h(BindDocPanel, { React, workspaceId, nodeId: panel.nodeId, onPick: (p, meta) => { bindDocLocal(panel.nodeId, p, meta); setPanel(null) }, onPickUrl: (u, meta) => { bindDocUrl(panel.nodeId, u, meta); setPanel(null) }, onClose: () => setPanel(null) }) : null,
+    panel && panel.type === 'doc' ? h(BindDocPanel, { React, workspaceId, nodeId: panel.nodeId, current: findNode(tree, panel.nodeId)?.docRef ?? null, onPick: (p, meta) => { bindDocLocal(panel.nodeId, p, meta); setPanel(null) }, onPickUrl: (u, meta) => { bindDocUrl(panel.nodeId, u, meta); setPanel(null) }, onClose: () => setPanel(null) }) : null,
     panel && panel.type === 'sess' ? h(BindSessionPanel, { React, sessions: liveSessions, nodeId: panel.nodeId, onPick: (sid) => { bindSession(panel.nodeId, sid); setPanel(null) }, onClose: () => setPanel(null) }) : null,
     panel && panel.type === 'ai' ? (() => {
       const aiNode = findNode(tree, panel.nodeId)
@@ -1231,17 +1231,25 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction, mergeMap
 
 // ── 挂文件面板（U5：两列 tab「本地文件 / 在线 URL」+ AI 缩略图 + loading）───────
 // 本地文件 = 可折叠目录树 + 搜索（命中自动展开祖先）+ 新建 md 文件 / 新建文件夹。
-export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, onClose }) {
+// current（可选）= 该节点当前绑定的 docRef（更换文档时用于「回填」原 URL / 原标题 / 原预览）。
+//   · 当前是本地文件 → 默认停在「本地文件」tab，并预选原路径、回填原标题/预览（不自动重读，避免覆盖手工改的内容）
+//   · 当前是在线 URL → 默认停在「在线 URL」tab，并回填原 URL、原标题、原预览
+// 标题与缩略图预览（summary）都可人工改后再保存；AI 可用 mindmap_doc_update_meta 改同样的字段。
+export function BindDocPanel({ React, workspaceId, nodeId, current, onPick, onPickUrl, onClose }) {
   const h = React.createElement
-  const [tab, setTab] = React.useState('local')
+  const cur = current && typeof current === 'object' ? current : null
+  const curIsUrl = !!cur && cur.kind === 'url'
+  const [tab, setTab] = React.useState(curIsUrl ? 'url' : 'local')
   const [entries, setEntries] = React.useState(null)
   const [dirs, setDirs] = React.useState([])
   const [q, setQ] = React.useState('')
   const [collapsed, setCollapsed] = React.useState({})   // { path: true } 折叠着的目录
-  const [url, setUrl] = React.useState('')
-  const [picked, setPicked] = React.useState('')
+  const [url, setUrl] = React.useState(curIsUrl ? String(cur.url || '') : '')
+  const [picked, setPicked] = React.useState(!curIsUrl && cur?.path ? String(cur.path) : '')
   const [loading, setLoading] = React.useState(false)
   const [summary, setSummary] = React.useState(null)   // {title, summary, via}
+  const [title, setTitle] = React.useState(cur && cur.title ? String(cur.title) : '')
+  const [pvw, setPvw] = React.useState(cur && cur.preview ? String(cur.preview) : '')
   const [error, setError] = React.useState('')
   const [newOpen, setNewOpen] = React.useState('')      // '' | 'file' | 'folder' | 'menu'
   const [newKind, setNewKind] = React.useState('md')   // 'md' | 'word' | 'excel' | 'text'
@@ -1274,18 +1282,30 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
       const j = await r.json()
       if (!j || j.ok === false) { setError(j?.error || '读取失败'); return }
       setSummary({ title: j.title || '', summary: j.summary || '', via: j.via || '' })
+      // AI / 本地兜底读出来的标题与预览 → 填进输入框，可再人工改
+      setTitle(j.title || '')
+      setPvw(j.summary || '')
     } catch (e) { setError(String(e)) } finally { setLoading(false) }
   }
   const pickLocal = (p) => { setPicked(p); read({ path: p }) }
   const readUrl = () => { const u = url.trim(); if (!u) return; setPicked(''); read({ url: u }) }
-  const canSave = !!summary && !loading
+  // 更换文档（回填了原 URL/原路径）时：没重新读也能保存（只改标题/预览的人）；新挂时必须先读取一次。
+  const hasTarget = tab === 'local' ? !!picked : isHttpUrl(url.trim())
+  // 「目标没变」才能用已保存的标题/预览直接保存；换了文件或 URL → 必须先「读取文档」重新生成缩略图。
+  const sameTarget = !!cur && (cur.kind === 'url'
+    ? (tab === 'url' && isHttpUrl(url.trim()) && String(cur.url || '').trim() === url.trim())
+    : (tab === 'local' && !!picked && String(cur.path || '') === picked))
+  const canSave = !!hasTarget && !loading && (!!summary || sameTarget)
+  const saveLabel = cur ? '保存更改' : '保存并挂到节点'
   const save = () => {
     if (!canSave) return
-    const meta = { title: summary.title, summary: summary.summary }
+    const meta = { title: title.trim(), preview: pvw.trim() }
     if (tab === 'local' && picked) onPick(picked, meta)
     else if (tab === 'url') onPickUrl(url.trim(), meta)
   }
-  const tabBtn = (id, label) => h('button', { key: id, className: 'bp-tab' + (tab === id ? ' on' : ''), onClick: () => { setTab(id); setSummary(null); setError('') } }, label)
+  // 切 tab：清掉上一 tab 的「读取结果」，但标题/预览输入框保留（更换文档时回填的原标题/原预览不丢）
+  const switchTab = (id) => { if (id !== tab) { setTab(id); setSummary(null); setError('') } }
+  const tabBtn = (id, label) => h('button', { key: id, className: 'bp-tab' + (tab === id ? ' on' : ''), onClick: () => switchTab(id) }, label)
   const toggleDir = (path) => setCollapsed((c) => { const n = { ...c }; if (n[path]) delete n[path]; else n[path] = true; return n })
 
   // 新建文件（4 类型）/ 新建文件夹：成功后重新拉树，新文件自动读到缩略图（待保存）。
@@ -1337,7 +1357,7 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
   const totalDirs = (() => { let n = 0; const cnt = (ds) => { for (const d of ds ?? []) { n += 1; cnt(d.children) } }; cnt(dirs); return n })()
 
   return h('div', { className: 'mmd-bindpanel', 'data-mmd-panel': 'doc' },
-    h('div', { className: 'bp-hdr' }, '挂文件'),
+    h('div', { className: 'bp-hdr' }, cur ? '更换文档' : '挂文件'),
     h('div', { className: 'bp-tabs' }, tabBtn('local', '本地文件'), tabBtn('url', '在线 URL')),
     tab === 'local'
       ? h('div', { className: 'bp-zone' },
@@ -1380,17 +1400,25 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
               h('span', { className: 'bp-tw' }), h('span', { className: 'bp-ico' }, '📄'), h('span', { className: 'bp-nm' }, highlight(e.name, e.path))))),
           h('div', { className: 'bp-treefoot' }, ql ? `命中 ${totalFiles} 个文件` : `共 ${totalFiles} 个文件 · ${totalDirs} 个文件夹`))
       : h('div', { className: 'bp-zone' },
-          h('textarea', { className: 'bp-input', placeholder: 'https://…', value: url, onChange: (e) => setUrl(e.target.value), rows: 2 }),
-          h('div', { className: 'bp-foot', style: { padding: 0 } }, h('button', { className: 'bp-btn', onClick: readUrl, disabled: loading || !url.trim() }, '读取文档 →'))),
+          h('textarea', { className: 'bp-input', placeholder: 'https://…', value: url, onChange: (e) => { setUrl(e.target.value); setSummary(null); setError('') }, rows: 2 }),
+          h('div', { className: 'bp-foot', style: { padding: 0 } }, h('button', { className: 'bp-btn', onClick: readUrl, disabled: loading || !url.trim() || !isHttpUrl(url.trim()), title: isHttpUrl(url.trim()) ? '读取该网址并生成缩略图' : '只允许 http(s) 链接' }, '读取文档 →'))),
     loading ? h('div', { className: 'bp-loading' }, '正在读取文档并生成 AI 缩略图…') : null,
     error ? h('div', { className: 'bp-loading', style: { color: 'var(--dsw-alias-state-error-primary)' } }, '读取失败：' + error) : null,
-    summary ? h('div', { className: 'bp-card' },
-      h('div', { className: 'bp-ct' }, '文档缩略图' + (summary.via === 'local' ? '（本地兜底）' : '')),
-      h('div', { style: { marginTop: 4 } }, summary.title || '（无标题）'),
-      h('div', { className: 'bp-cs' }, summary.summary || '')) : null,
+    // 标题 + 缩略图预览：人工可改；读取文档 → AI 生成后自动回填，也可由 AI 工具（mindmap_doc_update_meta）改同样的字段
+    h('div', { className: 'bp-card bp-meta-card', 'data-mmd-meta': 'doc' },
+      h('div', { className: 'bp-ct' }, '节点卡片' + (summary ? (summary.via === 'local' ? '（本地兜底）' : '（AI 生成）') : (cur ? '（沿用已保存的标题 / 预览）' : ''))),
+      h('div', { className: 'bp-meta-row' },
+        h('label', { className: 'bp-meta-lbl' }, '标题'),
+        h('input', { className: 'bp-input bp-meta-input', 'data-mm-input': 'doc-title', placeholder: summary?.title || '标题（留空则用文件名）', value: title, onChange: (e) => setTitle(e.target.value), spellCheck: false }),
+      ),
+      h('div', { className: 'bp-meta-row' },
+        h('label', { className: 'bp-meta-lbl' }, '缩略图预览'),
+        h('textarea', { className: 'bp-input bp-meta-input', 'data-mm-input': 'doc-preview', placeholder: summary?.summary || '给节点卡片的一句预览（留空则用正文前两行）', value: pvw, onChange: (e) => setPvw(e.target.value), rows: 2, spellCheck: false }),
+      ),
+    ),
     h('div', { className: 'bp-foot' },
       h('button', { className: 'bp-btn', onClick: onClose }, '取消'),
-      h('button', { className: 'bp-btn primary', onClick: save, disabled: !canSave }, '保存并挂到节点')),
+      h('button', { className: 'bp-btn primary', onClick: save, disabled: !canSave }, saveLabel)),
   )
 }
 

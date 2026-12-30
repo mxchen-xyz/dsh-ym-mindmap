@@ -56,11 +56,16 @@ export function nodeHtml(node, ctx = {}) {
     const isMedia = isLocal && fk && fk !== 'md'
     // 草图 §1：txt 节点的徽标/预览文案写「TXT」（FILE_KIND_LABEL.text 仍是「文本」）
     const kindText = fk === 'text' ? 'TXT' : (FILE_KIND_LABEL[fk] || '文件')
-    const preview = isMedia
-      ? (`${kindText} · 点击预览`)
-      : isLocal
-        ? String(info.preview || '').split('\n').filter((l) => l.trim() && !l.startsWith('#')).slice(0, 2).join(' ')
-        : String(d.url || '').replace(/^https?:\/\//, '').slice(0, 42)
+    // 可人工 / 可 AI 改写的节点卡片预览（docRef.preview）优先；没有时按文件类型给默认：
+    //   md → 正文前两行；图片/Excel/PDF/Word… → 「Excel · 点击预览」；在线 URL → 去掉协议头的地址
+    const customPreview = String(info.preview || '').trim()
+    const preview = customPreview
+      ? customPreview.split('\n').filter((l) => l.trim()).slice(0, 2).join(' ')
+      : isMedia
+        ? (`${kindText} · 点击预览`)
+        : isLocal
+          ? String(info.preview || '').split('\n').filter((l) => l.trim() && !l.startsWith('#')).slice(0, 2).join(' ')
+          : String(d.url || '').replace(/^https?:\/\//, '').slice(0, 42)
     const docIcon = isLocal ? (isMedia ? (FILE_KIND_ICON[fk] || '📄') : '📄') : '🔗'
     const badge = isLocal ? `${isMedia ? kindText : 'MD'} · 本地` : '↗ 在线'
     return `<div class="hit" data-mmd-node="${esc(node.id)}">`

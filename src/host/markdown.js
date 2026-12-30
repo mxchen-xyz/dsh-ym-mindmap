@@ -3,7 +3,8 @@
  *
  * - `#` 标题 + 列表缩进 ⇄ 树；`%%…%%` 记号挂在节点 markers 上（读写无损）。
  * - 新增记号：`%%doc:file:<path>%%` / `%%doc:url:<url>%%` / `%%session:<id>%%` /
- *   `%%map:<id>%%` / `%%map-summary:"…"%%` → 解析成 docRef / sessionRef / mapRef。
+ *   `%%map:<id>%%` / `%%map-summary:"…"%%` / `%%doc-title:"…"%%` / `%%doc-preview:"…"%%`
+ *   → 解析成 docRef / sessionRef / mapRef（docRef 带人工/AI 可改的 title / preview）。
  */
 
 const HEADING = /^(#{1,6})[ \t]+(.*)$/
@@ -37,6 +38,17 @@ export function splitMarkers(text) {
 export function refsFromMarkers(markers) {
   const out = { docRef: null, sessionRef: null, mapRef: null }
   let summary = null
+  let mapTitle = null
+  let docTitle = null
+  let docPreview = null
+  // 去掉双引号包裹；支持简单转义 \" 与 \\，让标题/预览里能出现引号与反斜杠。
+  const unquote = (s) => {
+    let v = String(s ?? '').trim()
+    if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) {
+      v = v.slice(1, -1).replace(/\\(["\\])/g, '$1')
+    }
+    return v
+  }
   for (const raw of markers ?? []) {
     const m = String(raw).trim()
     if (m.startsWith('doc:file:')) {
@@ -49,9 +61,18 @@ export function refsFromMarkers(markers) {
       out.mapRef = { mapId: m.slice('map:'.length).trim() }
     } else if (m.startsWith('map-summary:')) {
       summary = m.slice('map-summary:'.length).trim().replace(/^"|"$/g, '')
+    } else if (m.startsWith('map-title:')) {
+      mapTitle = unquote(m.slice('map-title:'.length))
+    } else if (m.startsWith('doc-title:')) {
+      docTitle = unquote(m.slice('doc-title:'.length))
+    } else if (m.startsWith('doc-preview:')) {
+      docPreview = unquote(m.slice('doc-preview:'.length))
     }
   }
   if (out.mapRef && summary !== null) out.mapRef.summary = summary
+  if (out.mapRef && mapTitle) out.mapRef.title = mapTitle
+  if (out.docRef && docTitle) out.docRef.title = docTitle
+  if (out.docRef && docPreview) out.docRef.preview = docPreview
   // 互斥：docRef > sessionRef > mapRef（按优先级保留最先命中的一类）
   const kinds = [out.docRef, out.sessionRef, out.mapRef].filter(Boolean).length
   if (kinds > 1) {
@@ -175,11 +196,14 @@ export function renderMarkdown(root) {
     // 若节点上有 ref 字段但 markers 没写，则补上（保证往返）
     const have = new Set(list)
     const add = (m) => { if (!have.has(m)) { list.push(m); have.add(m) } }
-    if (node.docRef?.kind === 'local' && node.docRef.path) add(`doc:file:${node.docRef.path}`)
-    if (node.docRef?.kind === 'url' && node.docRef.url) add(`doc:url:${node.docRef.url}`)
+  if (node.docRef?.kind === 'local' && node.docRef.path) add(`doc:file:${node.docRef.path}`)
+  if (node.docRef?.kind === 'url' && node.docRef.url) add(`doc:url:${node.docRef.url}`)
+  if (node.docRef?.title) add(`doc-title:"${String(node.docRef.title).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`)
+  if (node.docRef?.preview) add(`doc-preview:"${String(node.docRef.preview).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`)
     if (node.sessionRef?.sessionId) add(`session:${node.sessionRef.sessionId}`)
     if (node.mapRef?.mapId) {
       add(`map:${node.mapRef.mapId}`)
+      if (node.mapRef.title) add(`map-title:"${String(node.mapRef.title).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`)
       if (node.mapRef.summary) add(`map-summary:"${node.mapRef.summary}"`)
     }
     return list
