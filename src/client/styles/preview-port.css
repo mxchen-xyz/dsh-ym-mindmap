@@ -105,6 +105,9 @@
 .ctxmenu .mi:hover{background:var(--dsw-alias-bg-layer-2)}
 .ctxmenu .mi.accent{color:var(--dsw-alias-brand-primary)}
 .ctxmenu .mi.accent .ic{color:var(--dsw-alias-brand-primary)}
+.ctxmenu .mi.grp{font-weight:600}
+.ctxmenu .mi.grp.on{background:var(--dsw-alias-bg-layer-2)}
+.ctxmenu .mi.grp .arrow{font-size:12px}
 .ctxmenu .mi.danger{color:var(--dsw-alias-state-error-primary)}
 .ctxmenu .mi.danger .ic{color:var(--dsw-alias-state-error-primary)}
 .ctxmenu .mi.danger:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}

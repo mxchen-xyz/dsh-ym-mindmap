@@ -977,7 +977,7 @@ function cssEsc(s) { return String(s).replace(/["\\]/g, '\\$&') }
 // ── 右键菜单（preview 的 #ctxmenu）────────────────────────────
 export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   const h = React.createElement
-  const [sub, setSub] = React.useState('')   // '' | 'palette'（二级菜单：节点主题色）
+  const [sub, setSub] = React.useState('')   // '' | 'edit' | 'palette'（二级菜单）
   // D-05：菜单要能关掉 —— 点菜单外 / 按 Esc 都关闭（此前只能点菜单项）。
   React.useEffect(() => {
     const onDown = (e) => { if (!(e.target.closest && e.target.closest('.ctxmenu'))) onClose?.() }
@@ -1015,29 +1015,40 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
     : k === 'map' ? { act: 'unbindMap', icon: '🔗', label: '解绑子导图', danger: true } : null
   const nodeRows = [
     { act: '__palette', icon: '🎨', label: '节点主题色', sub: true, subKey: 'palette' },
-    { act: 'toggleFold', icon: folded ? '＋' : '−', label: folded ? '展开' : '折叠' },
   ]
   const dangerRow = { act: 'remove', icon: '🗑', label: '删除节点', kbd: 'Del', danger: true }
+
+  // 编辑组默认收成一行「编辑节点 ▸」+「折叠」；点「编辑节点」在右侧展开 4 项
+  const editGroupRows = [
+    { act: '__edit', icon: '✎', label: '编辑节点', subKey: 'edit', sub: true, group: true, on: sub === 'edit' },
+    { act: 'toggleFold', icon: folded ? '＋' : '−', label: folded ? '展开' : '折叠' },
+  ]
 
   const onClick = (e) => {
     const c = e.target.closest && e.target.closest('button[data-color]')
     if (c) { onAction('setColor', c.getAttribute('data-color')); onClose(); return }
     const b = e.target.closest && e.target.closest('button[data-act]')
     if (!b) return
-    if (b.getAttribute('data-act') === '__palette') { setSub(sub === 'palette' ? '' : 'palette'); return }
+    const act = b.getAttribute('data-act')
+    if (act === '__palette') { setSub(sub === 'palette' ? '' : 'palette'); return }
+    if (act === '__edit') { setSub(sub === 'edit' ? '' : 'edit'); return }
     onAction(b.getAttribute('data-act'))
     onClose()
   }
 
   const rowEl = (r, i) => {
-    const cls = 'mi' + (r.danger ? ' danger' : '') + (r.accent ? ' accent' : '') + (r.disabled ? ' disabled' : '')
+    const cls = 'mi' + (r.danger ? ' danger' : '') + (r.accent ? ' accent' : '') + (r.disabled ? ' disabled' : '') + (r.group ? ' grp' : '') + (r.on ? ' on' : '')
     return h('button', { key: r.act + i, type: 'button', role: 'menuitem', className: cls, 'data-act': r.disabled ? undefined : r.act, disabled: !!r.disabled },
       h('span', { className: 'ic' }, r.icon),
       h('span', { className: 'lb' }, r.label),
       r.note ? h('span', { className: 'kb' }, r.note) : (r.kbd ? h('span', { className: 'kb' }, r.kbd) : null),
-      r.sub ? h('span', { className: 'arrow' }, '▸') : null,
+      r.sub ? h('span', { className: 'arrow' }, r.on ? '▾' : '▸') : null,
     )
   }
+  const editSubEl = sub === 'edit' ? h('div', { className: 'ctxsub', key: 'edit' },
+    h('div', { className: 'smh' }, '编辑节点'),
+    ...editRows.map(rowEl),
+  ) : null
   const paletteEl = sub === 'palette' ? h('div', { className: 'ctxsub', key: 'palette' },
     h('div', { className: 'smh' }, '选一个节点主题色'),
     h('div', { key: 'pw', className: 'ctxswatch' },
@@ -1058,10 +1069,11 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
       ...topRow.map(rowEl),
       ...(unbindRow ? [h('div', { key: 'sep-unbind', className: 'sep' }), rowEl(unbindRow, 0)] : []),
     ) : null,
-    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), ...editRows.map(rowEl)),
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), ...editGroupRows.map(rowEl)),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), ...mountRows.map(rowEl)),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '节点'), ...nodeRows.map(rowEl)),
     h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), rowEl(dangerRow, 0)),
+    editSubEl,
     paletteEl,
   )
 }

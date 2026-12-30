@@ -39,6 +39,9 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 .mi .kb{flex:none;color:var(--label-3);font-size:11px;font-family:Consolas,monospace}
 .mi .arrow{flex:none;color:var(--label-3);font-size:11px}
 .mi:hover{background:var(--bg-2)}
+.mi.grp{font-weight:600}
+.mi.grp.on{background:var(--bg-2)}
+.mi.grp .arrow{font-size:12px}
 .mi.danger{color:var(--error)}
 .mi.danger .ic{color:var(--error)}
 .mi.danger:hover{background:#fdecec}
@@ -107,7 +110,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <b>两个新能力</b>：<br>
   ① <b>把子导图重新拼接回原导图</b>：当前打开的是子导图时，在子导图的根（中心节点）上右键 → 「拼接回父导图」或「重新拼接到原导图」→ 把当前子图的整棵树挂回父图对应节点下（原来只有「前往 / 解绑」，没有“合并回原图”）。<br>
   ② <b>把节点以下的分支交给 AI</b>：任意节点右键 → 「AI 处理此分支…」→ 弹窗填“你想让 AI 做什么” → 发提示词给新会话；提示词只告诉 AI「读哪个节点 + 你的要求 + 边界」，<b>分支内容由 AI 自己用 mindmap_read 去读</b>（不塞进提示词、用户也无须知道提示词内容）。<br>
-  菜单项多了，所以重新分组为：<b>顶部打开 / 编辑 / 子导图 / AI / 节点设置 / 删除</b>，长列表一律收进 2–3 行二级菜单。
+  菜单项多了，所以重新分组为：<b>顶部打开 / 编辑 / 挂载 / AI / 节点设置 / 删除</b>；<b>编辑组默认收成一行「编辑节点 ▸」，点击再展开</b>（改名/子节点/同级节点/父节点）。
 </div>
 
 <!-- ================= 1. 新版主菜单（含两个新入口） ================= -->
@@ -118,10 +121,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
     <div class="menu" role="menu" aria-label="v2 主菜单">
       <div class="ctx-now"><span class="dot"></span><span class="nm">dsh-ym-mindmap 思维导图</span></div>
       <div class="mh">编辑</div>
-      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
-      <button class="mi"><span class="ic">↥</span><span class="lb">父节点</span><span class="kb">Ctrl+↵</span></button>
+      <button class="mi grp"><span class="ic">✎</span><span class="lb">编辑节点</span><span class="arrow">▸</span></button>
       <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
       <div class="sep"></div>
       <div class="mh">挂载</div>
@@ -150,9 +150,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <button class="mi accent"><span class="ic">👁</span><span class="lb">打开（预览 / 编辑）</span><span class="kb">↵</span></button>
       <div class="sep"></div>
       <div class="mh">编辑</div>
-      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi grp"><span class="ic">✎</span><span class="lb">编辑节点</span><span class="arrow">▸</span></button>
       <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑文档</span></button>
       <div class="sep"></div>
       <div class="mh">挂载</div>
@@ -181,9 +179,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <button class="mi accent"><span class="ic">⤵</span><span class="lb">重新拼接到原导图</span><span class="badge">合并</span></button>
       <div class="sep"></div>
       <div class="mh">编辑</div>
-      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
-      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi grp"><span class="ic">✎</span><span class="lb">编辑节点</span><span class="arrow">▸</span></button>
       <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑子导图</span></button>
       <div class="sep"></div>
       <div class="mh">交给 AI</div>
@@ -195,6 +191,50 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
     </div>
     <div class="note" style="margin:4px 0 0;max-width:250px;font-size:11.5px">
       「重新拼接到原导图」只在子导图节点上出现 → 把子图整棵树（根换成该节点 / 或作为子树）合并回父图。
+    </div>
+  </div>
+</div>
+
+<!-- ============ 1b. 「编辑节点 ▸」展开后的子菜单 ============ -->
+<div class="sec">1b · 点「编辑节点 ▸」后展开的子菜单<small>默认收起成一行，点击再展开；其余菜单项不受影响</small></div>
+<div class="row">
+  <div class="col">
+    <h3>收起态（默认）</h3>
+    <div class="menu" role="menu" style="width:236px">
+      <div class="ctx-now"><span class="dot"></span><span class="nm">dsh-ym-mindmap 思维导图</span></div>
+      <div class="mh">编辑</div>
+      <button class="mi grp"><span class="ic">✎</span><span class="lb">编辑节点</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
+      <div class="sep"></div>
+      <div class="mh">挂载</div>
+      <button class="mi"><span class="ic">📄</span><span class="lb">挂文件…</span></button>
+      <button class="mi"><span class="ic">👤</span><span class="lb">绑会话…</span></button>
+      <button class="mi"><span class="ic">🧭</span><span class="lb">新建子导图</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
+    </div>
+  </div>
+  <div class="col">
+    <h3>展开态（点「编辑节点」）</h3>
+    <div style="display:flex;align-items:flex-start;gap:8px">
+      <div class="menu" role="menu" style="width:236px">
+        <div class="ctx-now"><span class="dot"></span><span class="nm">dsh-ym-mindmap 思维导图</span></div>
+        <div class="mh">编辑</div>
+        <button class="mi grp on"><span class="ic">✎</span><span class="lb">编辑节点</span><span class="arrow">▾</span></button>
+        <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
+        <div class="sep"></div>
+        <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
+      </div>
+      <div class="submenu">
+        <div class="smh">编辑节点</div>
+        <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
+        <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
+        <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+        <button class="mi"><span class="ic">↥</span><span class="lb">父节点</span><span class="kb">Ctrl+↵</span></button>
+      </div>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:420px;font-size:11.5px">
+      点「编辑节点」→ 右侧展开 4 项子菜单（改名 / 子节点 / 同级节点 / 父节点）；再点一次或点别处收起。
     </div>
   </div>
 </div>
@@ -324,7 +364,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 <table style="border-collapse:collapse;font-size:12.5px;max-width:980px;width:100%">
   <tr style="text-align:left;color:var(--label-2)"><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">项</th><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">规格</th></tr>
   <tr><td style="padding:6px 8px"><b>宽度</b></td><td style="padding:6px 8px">固定 236px（含长文案的项用省略号）；行高 28px；图标列 18px、标签列 flex、快捷键/▸ 靠右</td></tr>
-  <tr><td style="padding:6px 8px"><b>分组</b></td><td style="padding:6px 8px">编辑（改名/子节点/同级/父节点/折叠）→ 挂载（挂文件/绑会话/新建子导图）→ 交给 AI（AI 处理此分支）→ 节点（主题色）→ 删除。分组之间 <code>.sep</code>，组标题 <code>.mh</code> 灰字 10.5px</td></tr>
+  <tr><td style="padding:6px 8px"><b>分组</b></td><td style="padding:6px 8px">编辑（默认收成一行「编辑节点 ▸」+ 折叠）→ 挂载（挂文件/绑会话/新建子导图）→ 交给 AI（AI 处理此分支）→ 节点（主题色）→ 删除。「编辑节点」点击在右侧展开子菜单：改名/子节点/同级节点/父节点。分组之间 <code>.sep</code>，组标题 <code>.mh</code> 灰字 10.5px</td></tr>
   <tr><td style="padding:6px 8px"><b>顶部上下文</b></td><td style="padding:6px 8px">一行当前节点名（可带 📄/👤/🧭/颜色点），让用户确认“改的是哪个节点”</td></tr>
   <tr><td style="padding:6px 8px"><b>AI 眼</b></td><td style="padding:6px 8px">「交给 AI」组用紫色（品牌没有 AI 色，暂定 <code>#7a4dd8</code>）区分；hover 淡紫 <code>#f3edfd</code></td></tr>
   <tr><td style="padding:6px 8px"><b>危险项</b></td><td style="padding:6px 8px">删除（底部）、解绑（编辑组底部）标红 <code>--error</code>；hover <code>#fdecec</code></td></tr>
