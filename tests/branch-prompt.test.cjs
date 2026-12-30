@@ -26,6 +26,10 @@ const { pathToFileURL } = require('node:url')
   assert.ok(p.includes('mindmap_save') && p.includes('mindmap_node'), '约束里告诉 AI 写回方式')
   assert.ok(p.includes('别硬改'), '约束：无关先问')
   assert.ok(p.includes('原样') === false, '不出现无关措辞')
+  // 默认禁止 AI 自动新增节点/分支（只有用户明确要求时才允许）
+  assert.ok(p.includes('不要新增/创建任何节点或分支'), '默认禁止 AI 自动新增节点/分支')
+  assert.ok(p.includes('除非我在上面的要求里明确说了要新增/生成分支'), '例外：用户明确要求才可新增')
+  assert.equal(p.includes('如需新增节点，挂在该分支下'), false, '旧的“放开新增”约束已去掉')
 
   // 关键：不把分支内容（子节点文本）塞进提示词 —— 只有目标节点名出现，后代节点名不出现
   assert.equal(p.includes('向量检索'), false, '不应把后代节点文本塞进提示词')
