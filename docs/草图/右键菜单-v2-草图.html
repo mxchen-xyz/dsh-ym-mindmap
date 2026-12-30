@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -26,7 +26,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 .tagline{display:inline-block;font-size:10.5px;border:1px solid var(--border-2);border-radius:999px;padding:1px 8px;color:var(--label-2);margin-left:6px;vertical-align:2px}
 
 /* ============ 菜单外壳 ============ */
-.menu{width:236px;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.16);font-size:12.5px;user-select:none}
+.menu{width:276px;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.16);font-size:12.5px;user-select:none}
 .ctx-now{font-size:11px;color:var(--label-2);padding:6px 9px 4px;border-bottom:1px solid var(--border-1);margin-bottom:2px;display:flex;align-items:center;gap:6px}
 .ctx-now .dot{width:7px;height:7px;border-radius:50%;background:var(--brand);flex:none}
 .ctx-now .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -53,11 +53,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 .sep{height:1px;background:var(--border-1);margin:4px 6px}
 /* 编辑动作：同一行横向小按钮（不折叠、不弹二级） */
 .mmenu-row{display:flex;gap:2px;padding:2px 2px 4px}
-.mtile{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:transparent;border-radius:6px;padding:5px 2px;color:var(--label-1);font:inherit;cursor:pointer}
+.mtile{flex:1 1 auto;min-width:0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:3px;border:none;background:transparent;border-radius:6px;padding:5px 4px;color:var(--label-1);font:inherit;cursor:pointer;white-space:nowrap}
 .mtile:hover{background:var(--bg-2)}
-.mtile .ti{font-size:13px;line-height:1;color:var(--label-2)}
-.mtile .tl{font-size:10.5px;line-height:1.1;color:var(--label-2);white-space:nowrap}
-.mtile .tn{font-size:9.5px;line-height:1.1;color:var(--label-2);opacity:.75;white-space:nowrap}
+.mtile .ti{flex:none;font-size:12px;line-height:1;color:var(--label-2)}
+.mtile .tl{font-size:11px;line-height:1.2;color:var(--label-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtile .tn{font-size:10px;line-height:1.2;color:var(--label-2);opacity:.75;white-space:nowrap;flex:none}
 .mtile.ai{color:#7a4dd8}
 .mtile.ai .ti{color:#7a4dd8}
 .mtile.ai:hover{background:#f3edfd}
@@ -180,7 +180,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <!-- 编辑组里打开/占位 -->
   <div class="col">
     <h3>特殊节点时顶部多一行</h3>
-    <div class="menu" role="menu" style="width:236px" aria-label="文档节点 v2">
+    <div class="menu" role="menu" style="width:276px" aria-label="文档节点 v2">
       <div class="ctx-now"><span class="dot"></span><span class="nm">📄 示例-入门指南.md</span></div>
       <button class="mi accent"><span class="ic">👁</span><span class="lb">打开（预览 / 编辑）</span><span class="kb">↵</span></button>
       <div class="sep"></div>
@@ -221,7 +221,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <!-- 子导图节点 -->
   <div class="col">
     <h3>子导图节点（含“拼回”入口）</h3>
-    <div class="menu" role="menu" style="width:236px" aria-label="子导图节点 v2">
+    <div class="menu" role="menu" style="width:276px" aria-label="子导图节点 v2">
       <div class="ctx-now"><span class="dot"></span><span class="nm">🧭 检索详图</span></div>
       <button class="mi accent"><span class="ic">↗</span><span class="lb">前往该思维导图</span></button>
       <button class="mi accent"><span class="ic">⤵</span><span class="lb">重新拼接到原导图</span><span class="badge">合并</span></button>

@@ -89,7 +89,7 @@
 .hintbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:11.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:4px 12px;z-index:5;white-space:nowrap}
 
 /* 右键上下文菜单 v2：分组 + 图标列 + 快捷键 + 危险项 + 二级菜单 */
-.ctxmenu{position:fixed;z-index:300;display:none;flex-direction:column;width:236px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:12.5px;user-select:none}
+.ctxmenu{position:fixed;z-index:300;display:none;flex-direction:column;width:276px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:12.5px;user-select:none}
 .ctxmenu.show{display:flex}
 .ctxmenu .ctxhead{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);padding:6px 9px 4px;border-bottom:1px solid var(--dsw-alias-border-l1);margin-bottom:2px}
 .ctxmenu .ctxhead .dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-brand-primary);flex:none}
@@ -113,13 +113,13 @@
 .ctxmenu .mi.danger:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
 .ctxmenu .mi.disabled{opacity:.42;cursor:default}
 .ctxmenu .mi.disabled:hover{background:transparent}
-/* 编辑动作：同一行横向小按钮（图标在上/文字在下），不折叠、不弹二级 */
-.ctxmenu .mmenu-row{display:flex;gap:2px;padding:2px 2px 4px}
-.ctxmenu .mtile{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:transparent;border-radius:6px;padding:5px 2px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer}
+/* 动作小按钮：图标+文字左右并排、左对齐（同一行横排多个；矮而紧凑） */
+.ctxmenu .mmenu-row{display:flex;gap:2px;padding:2px 2px 4px;flex-wrap:wrap}
+.ctxmenu .mtile{flex:1 1 auto;min-width:0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:3px;border:none;background:transparent;border-radius:6px;padding:5px 4px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;white-space:nowrap}
 .ctxmenu .mtile:hover{background:var(--dsw-alias-bg-layer-2)}
-.ctxmenu .mtile .ti{font-size:13px;line-height:1;color:var(--dsw-alias-label-secondary)}
-.ctxmenu .mtile .tl{font-size:10.5px;line-height:1.1;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-.ctxmenu .mtile .tn{font-size:9.5px;line-height:1.1;color:var(--dsw-alias-label-secondary);opacity:.75;white-space:nowrap}
+.ctxmenu .mtile .ti{flex:none;font-size:12px;line-height:1;color:var(--dsw-alias-label-secondary)}
+.ctxmenu .mtile .tl{font-size:11px;line-height:1.2;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctxmenu .mtile .tn{font-size:10px;line-height:1.2;color:var(--dsw-alias-label-secondary);opacity:.75;white-space:nowrap;flex:none}
 .ctxmenu .mtile.accent{color:var(--dsw-alias-brand-primary)}
 .ctxmenu .mtile.accent .ti{color:var(--dsw-alias-brand-primary)}
 .ctxmenu .mtile.ai{color:#7a4dd8}

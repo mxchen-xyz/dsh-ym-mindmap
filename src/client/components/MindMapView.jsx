@@ -1118,7 +1118,7 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
       h('span', { className: 'ic' }, '🚫'), h('span', { className: 'lb' }, '清除主题色')) : null,
   ) : null
 
-  return h('div', { className: 'ctxmenu show', role: 'menu', style: { position: 'fixed', left: Math.min(x, (window.innerWidth || 1200) - 244) + 'px', top: Math.min(y, (window.innerHeight || 800) - 420) + 'px' }, onClick },
+  return h('div', { className: 'ctxmenu show', role: 'menu', style: { position: 'fixed', left: Math.min(x, (window.innerWidth || 1200) - 284) + 'px', top: Math.min(y, (window.innerHeight || 800) - 420) + 'px' }, onClick },
     h('div', { className: 'ctxhead' },
       h('span', { className: 'dot' }),
       h('span', { className: 'nm' }, bareRenameText(node.text) || '未命名'),
