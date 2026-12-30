@@ -106,7 +106,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 <div class="note">
   <b>两个新能力</b>：<br>
   ① <b>把子导图重新拼接回原导图</b>：当前打开的是子导图时，在子导图的根（中心节点）上右键 → 「拼接回父导图」或「重新拼接到原导图」→ 把当前子图的整棵树挂回父图对应节点下（原来只有「前往 / 解绑」，没有“合并回原图”）。<br>
-  ② <b>把节点以下的分支交给 AI</b>：任意节点右键 → 「AI 处理此分支…」→ 弹窗填“你想让 AI 做什么” → 生成提示词（带上该节点 + 全部后代作为上下文）发给新会话，AI 先读分支再执行。<br>
+  ② <b>把节点以下的分支交给 AI</b>：任意节点右键 → 「AI 处理此分支…」→ 弹窗填“你想让 AI 做什么” → 发提示词给新会话；提示词只告诉 AI「读哪个节点 + 你的要求 + 边界」，<b>分支内容由 AI 自己用 mindmap_read 去读</b>（不塞进提示词、用户也无须知道提示词内容）。<br>
   菜单项多了，所以重新分组为：<b>顶部打开 / 编辑 / 子导图 / AI / 节点设置 / 删除</b>，长列表一律收进 2–3 行二级菜单。
 </div>
 
@@ -138,7 +138,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
       <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
     </div>
     <div class="note" style="margin:4px 0 0;max-width:250px;font-size:11.5px">
-      「AI 处理此分支…」带上 <b>该节点 + 全部后代</b> 的文本作为上下文；点开先弹窗问「要做什么」，再发提示词。
+      「AI 处理此分支…」点开先弹窗问「要做什么」；提示词只带<b>目标节点身份（名/nodeId/路径）+ 你的要求 + 约束</b>，分支内容由 AI 自己去读。
     </div>
   </div>
 
@@ -252,7 +252,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 </div>
 
 <!-- ================= 3. AI 处理此分支流程 ================= -->
-<div class="sec">3 · 「AI 处理此分支…」交互流程<small>先问要做什么 → 带上下文发提示词 → 新会话里 AI 读分支再执行</small></div>
+<div class="sec">3 · 「AI 处理此分支…」交互流程<small>先问要做什么 → 发提示词 → 新会话里 AI 自己读该节点分支再执行</small></div>
 <div class="row">
   <div class="col" style="flex:1 1 420px">
     <h3>① 弹窗：先问「你想让 AI 做什么？」</h3>
@@ -276,32 +276,45 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   </div>
 
   <div class="col" style="flex:0 1 430px;min-width:360px">
-    <h3>② 点「发给 AI」后自动组装并发送（无需再点）</h3>
+    <h3>② 发给 AI 的提示词包含什么（草图示 · 用户界面看不到）</h3>
     <div class="dialog" style="width:100%">
-      <div class="dh"><span>AI 收到的提示词（示意，非界面）</span><span class="sp"></span></div>
+      <div class="dh"><span>提示词 = 4 段拼成（程序自动组装）</span><span class="sp"></span></div>
       <div class="db">
-        <div class="preview" style="max-height:250px;font-size:11px;line-height:1.65">请先读取我当前思维导图里「检索详图」节点下的所有节点作为上下文，然后按我的要求执行。
+        <div class="branch">
+          <b>① 开场 / 指令</b>
+          <i>“请先读取…「检索详图」节点下的全部内容作为上下文，再按我的要求执行。”</i>
+          <b style="display:block;margin-top:6px">② 目标节点身份</b>
+          <i>节点名「检索详图」+ nodeId（n7）+ 路径（根 › 检索详图）+ 分支节点数（3）</i>
+          <b style="display:block;margin-top:6px">③ 你的要求（原句照抄）</b>
+          <i>“根据下面的分支内容，帮我补一份‘检索优化’的实施方案（保留现有节点名，不重排主体）”</i>
+          <b style="display:block;margin-top:6px">④ 约束</b>
+          <i>· 先读：mindmap_read 读当前导图 + 该节点全部后代（文本、note、挂载文档/会话/子导图）</i>
+          <i>· 再改：只改这个分支内的节点，不动无关节点；用 mindmap_save / mindmap_node 写回</i>
+          <i>· 新增节点挂在该分支下；如要求与分支无关，先说明再问，别硬改</i>
+        </div>
+      </div>
+    </div>
+    <div class="dialog" style="width:100%">
+      <div class="dh"><span>发给 AI 的提示词（草图示 · 用户看不到）</span><span class="sp"></span></div>
+      <div class="db">
+        <div class="preview" style="max-height:210px;font-size:11px;line-height:1.65">请先读取我当前思维导图中「检索详图」这个节点下的全部内容作为上下文，再按我的要求执行。
 
-【分支上下文】该节点及全部后代（共 3 个）：
-- 检索详图
-  - 召回
-    - 向量检索
-    - 关键词
-  - 重排
-    - 交叉编码器
-
+【目标节点】检索详图（nodeId：n7）
+【节点路径】根 › 检索详图
 【我的要求】
 根据下面的分支内容，帮我补一份“检索优化”的实施方案（保留现有节点名，不重排主体）
 
 【约束】
-- 先 mindmap_read 读取当前导图，确认「检索详图」节点的真实结构再动手；
-- 不要改动无关节点；改完用 mindmap_save 写回；
-- 如需新增节点，挂在该分支下。</div>
+- 先读：用 mindmap_read 读取当前导图，定位「检索详图」节点，再看它下面所有后代的内容（文本、note、挂载的文档/会话/子导图）；
+- 再改：只改这个分支内的节点，不动无关节点；改完用 mindmap_save / mindmap_node 写回；
+- 如需新增节点，挂在该分支下；
+- 如我的要求与该分支无关，先说明再问，别硬改。</div>
       </div>
     </div>
     <div class="note" style="font-size:11.5px;max-width:430px">
-      发送 = 新建会话（同「从对话生成」的 <code>connectWorkspace</code>）+ 把自动组装好的提示词作为第一条消息发出去；用户可跳去会话里看 AI 执行。<br>
-      <b>弹窗只收「你想让 AI 做什么」这一句话</b>；分支上下文由程序自动读取该节点+全部后代拼进去，不需要用户圈范围或预览。
+      发送 = 新建会话（同「从对话生成」的 <code>connectWorkspace</code>）+ 把自动组装好的提示词作为第一条消息发出去。<br>
+      <b>提示词只告诉 AI「读哪个节点 + 你要什么 + 边界」</b>：分支内容由 AI 自己用 <code>mindmap_read</code> 去读（所以不用把整棵树塞进提示词、也不用用户圈范围或预览）。<br>
+      弹窗里只收「你想让 AI 做什么」这一句。
     </div>
   </div>
 </div>
@@ -330,14 +343,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <tr><td style="padding:6px 8px"><code>src/host/routes.js</code></td><td style="padding:6px 8px">可选：<code>POST /map/merge</code>（服务端合并并写盘）；若只在客户端做（读子图 → 合并 → <code>POST /save</code>）可省</td></tr>
   <tr><td style="padding:6px 8px"><code>src/client/lib/</code></td><td style="padding:6px 8px">新增纯函数 <code>subtreeText(node)</code> / <code>buildBranchPrompt(node, requirement)</code>（可单测，不碰 DOM）</td></tr>
   <tr><td style="padding:6px 8px"><code>src/client/styles/preview-port.css</code></td><td style="padding:6px 8px"><code>.ctxmenu</code> v2 分组/危险/AI 配色；<code>.mmdialg</code> 弹窗样式</td></tr>
-  <tr><td style="padding:6px 8px">测试</td><td style="padding:6px 8px">新增 <code>tests/subtree-prompt.test.cjs</code>（上下文文本 + 提示词）；<code>tests/childmap-create.test.cjs</code> 加合并；ui-acceptance 更新菜单断言</td></tr>
+  <tr><td style="padding:6px 8px">测试</td><td style="padding:6px 8px">新增 <code>tests/branch-prompt.test.cjs</code>（提示词只含节点身份+要求+约束，不含分支内容）；<code>tests/childmap-create.test.cjs</code> 加合并；ui-acceptance 更新菜单断言</td></tr>
 </table>
 
 <div class="note" style="margin-top:16px">
   <b>待你拍板的点：</b>
   ① 拼接：合并后子图文件保留还是删除？（建议保留，只合并内容）
   ② 拼接：子图根是「挂成子节点」还是「替换父节点」？（建议默认挂成子节点，弹窗里可选）
-  ③ AI：范围固定为「该节点 + 全部后代」，<b>不做</b>圈选/范围选项（弹窗里只有“你想让 AI 做什么”输入框）
+  ③ AI：读取范围固定为「该节点 + 全部后代」，由 AI 自己读；<b>不做</b>圈选/范围选项（弹窗里只有“你想让 AI 做什么”输入框）
   ④ AI：发给新会话还是发到当前会话？（草图按「新建会话」，复用从对话生成）
 </div>
 
