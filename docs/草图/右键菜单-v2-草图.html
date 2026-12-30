@@ -262,42 +262,23 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
         <div class="note" style="margin:2px 0 8px">
           节点：<b>「检索详图」</b> <span class="tagline">分支 3 个节点</span>
         </div>
-        <div class="bfield">
+        <div class="bfield" style="margin-bottom:0">
           <label>你想让 AI 做什么？</label>
           <textarea placeholder="例：按这些节点补一份实施方案，别改我原来的标题；或：把这几个分支合并成一个更清晰的分类">根据下面的分支内容，帮我补一份“检索优化”的实施方案（保留现有节点名，不重排主体）</textarea>
           <span class="hint">必填。AI 会先读取这个节点下面所有节点，再结合你的要求执行。</span>
         </div>
-        <div class="bfield" style="margin-bottom:2px">
-          <label>圈选范围（默认：该节点 + 全部后代）</label>
-          <div class="chips">
-            <span class="chip on">含本节点</span>
-            <span class="chip on">全部后代（3）</span>
-            <span class="chip">只看直接子节点</span>
-          </div>
-        </div>
-        <div class="bfield" style="margin-bottom:0">
-          <label>把分支内容作为上下文（点开可预览）</label>
-          <div class="preview">## 检索详图
-- 召回
-  - 向量检索
-  - 关键词
-- 重排
-  - 交叉编码器</div>
-          <span class="hint">这段会自动放进提示词；AI 会先读它再按你的要求执行。</span>
-        </div>
       </div>
       <div class="df">
         <button class="btn ghost">取消</button>
-        <button class="btn">生成并预览提示词</button>
         <button class="btn primary">发给 AI</button>
       </div>
     </div>
   </div>
 
   <div class="col" style="flex:0 1 430px;min-width:360px">
-    <h3>② 生成的提示词（发给新会话）</h3>
+    <h3>② 点「发给 AI」后自动组装并发送（无需再点）</h3>
     <div class="dialog" style="width:100%">
-      <div class="dh"><span>发送给 AI 的提示词</span><span class="sp"></span><span class="x">可编辑</span></div>
+      <div class="dh"><span>AI 收到的提示词（示意，非界面）</span><span class="sp"></span></div>
       <div class="db">
         <div class="preview" style="max-height:250px;font-size:11px;line-height:1.65">请先读取我当前思维导图里「检索详图」节点下的所有节点作为上下文，然后按我的要求执行。
 
@@ -317,13 +298,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 - 不要改动无关节点；改完用 mindmap_save 写回；
 - 如需新增节点，挂在该分支下。</div>
       </div>
-      <div class="df">
-        <button class="btn ghost">返回修改</button>
-        <button class="btn primary">发给 AI</button>
-      </div>
     </div>
     <div class="note" style="font-size:11.5px;max-width:430px">
-      发送 = 新建会话（同「从对话生成」的 <code>connectWorkspace</code>）+ 把这段提示词作为第一条消息发出去；用户可跳去会话里看 AI 执行。
+      发送 = 新建会话（同「从对话生成」的 <code>connectWorkspace</code>）+ 把自动组装好的提示词作为第一条消息发出去；用户可跳去会话里看 AI 执行。<br>
+      <b>弹窗只收「你想让 AI 做什么」这一句话</b>；分支上下文由程序自动读取该节点+全部后代拼进去，不需要用户圈范围或预览。
     </div>
   </div>
 </div>
@@ -339,7 +317,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <tr><td style="padding:6px 8px"><b>危险项</b></td><td style="padding:6px 8px">删除（底部）、解绑（编辑组底部）标红 <code>--error</code>；hover <code>#fdecec</code></td></tr>
   <tr><td style="padding:6px 8px"><b>互斥置灰</b></td><td style="padding:6px 8px">已绑文档时，挂载组的「挂文件…/绑会话…」置灰并标「已绑定」；已绑会话/子图同理</td></tr>
   <tr><td style="padding:6px 8px"><b>二级菜单</b></td><td style="padding:6px 8px">主题色（色板 + 清除）、AI 处理此分支（进入弹窗，不是子菜单；▸ 只在有子菜单时显示）</td></tr>
-  <tr><td style="padding:6px 8px"><b>弹窗</b></td><td style="padding:6px 8px">AI 弹窗宽 ≤ 560px：标题 + 节点名/分支数徽标 + 必填 textarea + 范围 chips + 可展开的上下文预览 + 取消/生成并预览/发给 AI</td></tr>
+  <tr><td style="padding:6px 8px"><b>弹窗</b></td><td style="padding:6px 8px">AI 弹窗宽 ≤ 560px：标题 + 节点名/分支数徽标 + 必填 textarea（「你想让 AI 做什么？」）+ 取消 / 发给 AI。<b>不提供</b>圈选范围、上下文预览或“生成并预览提示词”按钮 —— 分支内容由程序自动带上</td></tr>
   <tr><td style="padding:6px 8px"><b>拼接弹窗</b></td><td style="padding:6px 8px">宽 420px：说明“子图 → 原导图哪个节点下” + 两种合并方式（radio）+ 是否保留「子导图」节点 + 取消/合并</td></tr>
 </table>
 
@@ -359,7 +337,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
   <b>待你拍板的点：</b>
   ① 拼接：合并后子图文件保留还是删除？（建议保留，只合并内容）
   ② 拼接：子图根是「挂成子节点」还是「替换父节点」？（建议默认挂成子节点，弹窗里可选）
-  ③ AI：范围默认「该节点 + 全部后代」；要不要“只看直接子节点”选项？（草图里给了）
+  ③ AI：范围固定为「该节点 + 全部后代」，<b>不做</b>圈选/范围选项（弹窗里只有“你想让 AI 做什么”输入框）
   ④ AI：发给新会话还是发到当前会话？（草图按「新建会话」，复用从对话生成）
 </div>
 
