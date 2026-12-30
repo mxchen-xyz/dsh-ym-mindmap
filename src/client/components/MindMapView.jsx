@@ -21,6 +21,7 @@ import { stateOf as sessionStateOf } from '../lib/sessionState.js'
 import { sessionFileAddress } from '../lib/fileAddress.js'
 import { buildBranchPrompt, countSubtree } from '../lib/branchPrompt.js'
 import { mergeChildMapIntoParent } from '../lib/mapMerge.js'
+import { DrawioCanvasModal } from './DrawioCanvasModal.jsx'
 
 export function isHttpUrl(url) { return /^https?:\/\//i.test(String(url ?? '')) }
 
@@ -226,6 +227,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   const [zoom, setZoom] = React.useState({ scale: 1, tx: 0, ty: 0 })
   const [docModal, setDocModal] = React.useState(null)  // {path, content, mode}
   const [fileModal, setFileModal] = React.useState(null) // {path, loading, data|error}（图片/Excel/PDF/Word 预览）
+  const [drawioModal, setDrawioModal] = React.useState(null) // {path, text}（内置 drawio 画布）
   const [sessModal, setSessModal] = React.useState(null) // {sessionId, loading, data|error}
   const [renaming, setRenaming] = React.useState(null)  // {id, value}
   const [panel, setPanel] = React.useState(null)       // {type:'doc'|'sess', nodeId}
@@ -575,7 +577,12 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     if (!n) return
     const k = kindOfNode(n)
     if (k === 'doc' && hit) {
-      if (n.docRef.kind !== 'url') { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openNonMdPreview(n.docRef.path); else openDoc(n.docRef.path, id) }
+      if (n.docRef.kind !== 'url') {
+        const fk = fileKindOf(n.docRef.path)
+        if (fk === 'drawio') openDrawio(n.docRef.path)
+        else if (fk && fk !== 'md') openNonMdPreview(n.docRef.path)
+        else openDoc(n.docRef.path, id)
+      }
       else openDocUrl(n.docRef.url)
       return
     }
@@ -614,6 +621,16 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       else setFileModal({ path, data: j })
     } catch (e) { setFileModal({ path, error: String(e) }) }
   }
+  // drawio 节点 → 内置 drawio 画布（自己解析 XML + SVG 渲染 + 拖节点写回）。
+  // 读：GET /file-preview（kind=drawio → text）；写：POST /docraw/save（confine 已放行 .drawio）。
+  const openDrawio = async (path) => {
+    try {
+      const j = await loadFilePreview(workspaceId, path)
+      if (!j || j.ok === false || j.error) { setFileModal({ path, error: (j && j.error) || '读取失败' }); return }
+      setDrawioModal({ path, text: j.text ?? '' })
+    } catch (e) { setNotice('打开 drawio 失败：' + (e && e.message ? e.message : e)) }
+  }
+  const saveDrawio = (path, text) => saveDocRaw(workspaceId, path, text)
   // Word / Excel / txt：先走 DSH 文档浮窗（已定 B），openResource 不可用/抛错 → 回落自家 FilePreviewModal
   const openNonMdPreview = (path) => { if (openFileFloat(path)) return; openFilePreview(path) }
   // 丢失的文件 → 「＋ 新建此文件」：走 POST /docraw/new（同一个接口），成功后打开编辑页。
@@ -626,11 +643,13 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       if (r && r.ok === true) {
         setMissing(null)
         setNotice('已新建：' + (r.path || m.path))
-        if (fk && fk !== 'md') openNonMdPreview(r.path || m.path)   // .xlsx→Excel 空表、.txt→文本（按后缀）
+        if (fk === 'drawio') openDrawio(r.path || m.path)
+        else if (fk && fk !== 'md') openNonMdPreview(r.path || m.path)   // .xlsx→Excel 空表、.txt→文本（按后缀）
         else setDocModal({ path: r.path || m.path, content: `# ${String(m.path).split('/').pop().replace(/\.(md|markdown)$/i, '')}\n`, mode: 'edit' })
       } else if (r && /已存在/.test(String(r.error ?? ''))) {
         setMissing(null)
-        if (fk && fk !== 'md') openNonMdPreview(m.path); else openDoc(m.path, m.nodeId)
+        if (fk === 'drawio') openDrawio(m.path)
+        else if (fk && fk !== 'md') openNonMdPreview(m.path); else openDoc(m.path, m.nodeId)
       } else setNotice('新建失败：' + ((r && r.error) || '未知错误'))
     } catch (e) { setNotice('新建失败：' + (e && e.message ? e.message : e)) }
   }
@@ -880,7 +899,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       case 'unbindDoc': doUnbindDoc(id); break
       case 'unbindSess': doUnbindSess(id); break
       case 'unbindMap': doUnbindMap(id); break
-      case 'openDoc': if (n?.docRef) { if (n.docRef.kind === 'url') openDocUrl(n.docRef.url); else { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openNonMdPreview(n.docRef.path); else openDoc(n.docRef.path, id) } } break
+      case 'openDoc': if (n?.docRef) { if (n.docRef.kind === 'url') openDocUrl(n.docRef.url); else { const fk = fileKindOf(n.docRef.path); if (fk === 'drawio') openDrawio(n.docRef.path); else if (fk && fk !== 'md') openNonMdPreview(n.docRef.path); else openDoc(n.docRef.path, id) } } break
       case 'openSess': if (n?.sessionRef) openSessionById(n.sessionRef.sessionId); break
       case 'goMap': if (n?.mapRef) gotoMap(n.mapRef.mapId); break
       default: break
@@ -1007,6 +1026,7 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     // 文档弹窗
     docModal ? h(DocModalView, { React, workspaceId, modal: docModal, setModal: setDocModal, onSaved: () => reloadCurrent?.() }) : null,
     fileModal ? h(FilePreviewModal, { React, modal: fileModal, setModal: setFileModal }) : null,
+    drawioModal ? h(DrawioCanvasModal, { React, modal: drawioModal, onClose: () => setDrawioModal(null), onSaved: () => reloadCurrent?.(), saveText: (next) => saveDrawio(drawioModal.path, next) }) : null,
     // 会话弹窗（点会话节点）
     sessModal ? h(SessionModalView, { React, modal: sessModal, setModal: setSessModal, sessionTitle: sessionTitleOf(sessModal.sessionId), onOpenSession: openSessionById }) : null,
     // 绑文档 / 绑会话 面板
@@ -1262,6 +1282,7 @@ export function BindDocPanel({ React, workspaceId, nodeId, current, onPick, onPi
     { id: 'md', ico: '📄', name: 'Markdown 文档', desc: '默认，弹编辑页', ext: '.md' },
     { id: 'word', ico: '📝', name: 'Word 文档', desc: '建空文档', ext: '.docx' },
     { id: 'excel', ico: '📊', name: 'Excel 表格', desc: '建空工作簿', ext: '.xlsx' },
+    { id: 'drawio', ico: '🧭', name: 'Draw.io 图表', desc: '建空图，点开在右侧画布编辑', ext: '.drawio' },
     { id: 'text', ico: '📃', name: '纯文本 txt', desc: '', ext: '.txt' },
   ]
   const kindInfo = NEW_KINDS.find((k) => k.id === newKind) || NEW_KINDS[0]

@@ -185,7 +185,7 @@ export function createHandler(ctx) {
           const abs = confine(ws.path, path)
           if (kind === 'excel') return sendJson(res, { ok: true, kind, ...(await excelPreview(abs)) })
           if (kind === 'word') return sendJson(res, { ok: true, kind, ...(await wordPreview(abs)) })
-          if (kind === 'text') {
+          if (kind === 'text' || kind === 'drawio') {
             const buf = await readFile(abs)
             const LIMIT = 200 * 1024
             const truncated = buf.length > LIMIT
