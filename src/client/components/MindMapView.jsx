@@ -1031,6 +1031,26 @@ function cssEsc(s) { return String(s).replace(/["\\]/g, '\\$&') }
 export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   const h = React.createElement
   const [sub, setSub] = React.useState('')   // '' | 'palette'（二级菜单：节点主题色）
+  const menuRef = React.useRef(null)
+  const [pos, setPos] = React.useState({ left: x, top: y })
+  const [placed, setPlaced] = React.useState(false)
+  // 打开时一次性预判：按「当前菜单高度 + 展开色板的预留高度」算位置（不随内容变化重算）。
+  // 底部放不下就往上翻；视口太矮则贴底留 8px。
+  const MENU_FULL_BUDGET = 118   // 主题色展开后新增的高度预算（标题+色块两行+清除）
+  const measure = () => {
+    const el = menuRef.current
+    if (!el) return
+    const vw = window.innerWidth || 1200
+    const vh = window.innerHeight || 800
+    const mw = el.offsetWidth || 276
+    const mh = (el.offsetHeight || 0) + MENU_FULL_BUDGET
+    const left = Math.max(8, Math.min(x, vw - mw - 8))
+    let top = y
+    if (top + mh > vh - 8) top = Math.max(8, vh - mh - 8)
+    setPos((p) => (p.left === left && p.top === top ? p : { left, top }))
+    setPlaced(true)
+  }
+  React.useLayoutEffect(() => { measure() }, [])
   // D-05：菜单要能关掉 —— 点菜单外 / 按 Esc 都关闭（此前只能点菜单项）。
   React.useEffect(() => {
     const onDown = (e) => { if (!(e.target.closest && e.target.closest('.ctxmenu'))) onClose?.() }
@@ -1118,7 +1138,7 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
       h('span', { className: 'ic' }, '🚫'), h('span', { className: 'lb' }, '清除主题色')) : null,
   ) : null
 
-  return h('div', { className: 'ctxmenu show', role: 'menu', style: { position: 'fixed', left: Math.min(x, (window.innerWidth || 1200) - 284) + 'px', top: Math.min(y, (window.innerHeight || 800) - 420) + 'px' }, onClick },
+  return h('div', { ref: menuRef, className: 'ctxmenu show', role: 'menu', style: { position: 'fixed', left: pos.left + 'px', top: pos.top + 'px', visibility: placed ? 'visible' : 'hidden' }, onClick },
     h('div', { className: 'ctxhead' },
       h('span', { className: 'dot' }),
       h('span', { className: 'nm' }, bareRenameText(node.text) || '未命名'),

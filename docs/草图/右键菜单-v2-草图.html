@@ -378,7 +378,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:va
 <div class="sec">4 · 排版规格（实现时照这个来）</div>
 <table style="border-collapse:collapse;font-size:12.5px;max-width:980px;width:100%">
   <tr style="text-align:left;color:var(--label-2)"><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">项</th><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">规格</th></tr>
-  <tr><td style="padding:6px 8px"><b>宽度</b></td><td style="padding:6px 8px">固定 236px（含长文案的项用省略号）；行高 28px；图标列 18px、标签列 flex、快捷键/▸ 靠右</td></tr>
+  <tr><td style="padding:6px 8px"><b>宽度</b></td><td style="padding:6px 8px">固定 276px（含长文案的项用省略号）；动作小按钮图标+文字左右并排左对齐、一行约 30px；图标列 18px</td></tr>
+  <tr><td style="padding:6px 8px"><b>打开定位</b></td><td style="padding:6px 8px"><b>打开时一次性预判</b>：按「当前菜单高度 + 展开主题色后的预留高度」算位置 —— 底部放不下就往上翻（top = 视口高 - 预算高 - 8）、左右夹在视口内（留 8px）。不随内容变化重新计算</td></tr>
   <tr><td style="padding:6px 8px"><b>分组</b></td><td style="padding:6px 8px">编辑动作<b>横排一行小按钮</b>（改名/子节点/同级/父节点/折叠，图标+文字）→ 挂载（挂文件/绑会话/新建子导图）→ 交给 AI（AI 处理此分支）→ 节点（主题色）→ 删除。分组之间 <code>.sep</code>，组标题 <code>.mh</code> 灰字 10.5px</td></tr>
   <tr><td style="padding:6px 8px"><b>顶部上下文</b></td><td style="padding:6px 8px">一行当前节点名（可带 📄/👤/🧭/颜色点），让用户确认“改的是哪个节点”</td></tr>
   <tr><td style="padding:6px 8px"><b>AI 眼</b></td><td style="padding:6px 8px">「交给 AI」组用紫色（品牌没有 AI 色，暂定 <code>#7a4dd8</code>）区分；hover 淡紫 <code>#f3edfd</code></td></tr>
