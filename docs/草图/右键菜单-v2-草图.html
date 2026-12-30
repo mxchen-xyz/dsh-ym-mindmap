@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-ym-mindmap · 草图：右键菜单 v2（分组 / AI 分支对话 / 子导图拼接）</title>
+<style>
+:root{
+  --bg-base:#ffffff; --bg-1:#f7f8fa; --bg-2:#eef0f4; --overlay:#ffffff;
+  --border-1:#e6e8ee; --border-2:#d4d8e2; --brand:#3b6fe0;
+  --label-1:#1b1f27; --label-2:#6b7280; --label-3:#9aa1ad;
+  --error:#e5484d; --ok:#22a06b; --warn:#d99a1f;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;background:var(--bg-1);color:var(--label-1);font-size:14px;padding:24px 28px 70px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--label-2);font-size:12.5px;margin-bottom:22px}
+.sec{margin:32px 0 8px;font-size:15px;font-weight:700}
+.sec small{font-weight:400;color:var(--label-2);font-size:12px;margin-left:6px}
+.note{font-size:12.5px;color:var(--label-2);margin:6px 0 12px;line-height:1.75;max-width:840px}
+.note b{color:var(--label-1)}
+.row{display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:6px}
+.col h3{margin:0 0 2px;font-size:12.5px;font-weight:700;color:var(--label-2);letter-spacing:.02em}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:var(--bg-2);padding:1px 5px;border-radius:4px}
+.tagline{display:inline-block;font-size:10.5px;border:1px solid var(--border-2);border-radius:999px;padding:1px 8px;color:var(--label-2);margin-left:6px;vertical-align:2px}
+
+/* ============ 菜单外壳 ============ */
+.menu{width:236px;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.16);font-size:12.5px;user-select:none}
+.ctx-now{font-size:11px;color:var(--label-2);padding:6px 9px 4px;border-bottom:1px solid var(--border-1);margin-bottom:2px;display:flex;align-items:center;gap:6px}
+.ctx-now .dot{width:7px;height:7px;border-radius:50%;background:var(--brand);flex:none}
+.ctx-now .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi{display:flex;align-items:center;gap:9px;width:100%;border:none;background:transparent;text-align:left;padding:7px 9px;border-radius:6px;color:var(--label-1);font:inherit;cursor:pointer}
+.mi .ic{width:18px;flex:none;text-align:center;font-size:13.5px;line-height:1;color:var(--label-2)}
+.mi .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi .sub{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.mi .sub .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi .sub .d{font-size:10.5px;color:var(--label-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi .kb{flex:none;color:var(--label-3);font-size:11px;font-family:Consolas,monospace}
+.mi .arrow{flex:none;color:var(--label-3);font-size:11px}
+.mi:hover{background:var(--bg-2)}
+.mi.danger{color:var(--error)}
+.mi.danger .ic{color:var(--error)}
+.mi.danger:hover{background:#fdecec}
+.mi.accent{color:var(--brand)}
+.mi.accent .ic{color:var(--brand)}
+.mi.ai{color:#7a4dd8}
+.mi.ai .ic{color:#7a4dd8}
+.mi.ai:hover{background:#f3edfd}
+.mi.disabled{opacity:.42;cursor:default}
+.mi.disabled:hover{background:transparent}
+.mi .badge{flex:none;font-size:10px;border-radius:999px;padding:0 6px;line-height:16px;background:var(--bg-2);color:var(--label-2)}
+.sep{height:1px;background:var(--border-1);margin:4px 6px}
+.mh{font-size:10.5px;color:var(--label-3);padding:5px 9px 2px;letter-spacing:.04em}
+
+/* 子菜单 */
+.submenu{width:212px;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.16);font-size:12.5px}
+.smh{font-size:10.5px;color:var(--label-3);padding:5px 9px 2px}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;padding:6px 9px 4px}
+.swatches i{width:20px;height:20px;border-radius:50%;display:block;border:2px solid #fff;box-shadow:0 0 0 1px var(--border-2)}
+
+/* 旧菜单（对照） */
+.old .menu{width:196px}
+.old .mi{padding:6px 10px;gap:0}
+.old .mi .ic{display:none}
+
+/* 弹窗 / 对话框示意图 */
+.dialog{width:420px;background:var(--overlay);border:1px solid var(--border-2);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.18);overflow:hidden;font-size:12.5px}
+.dialog .dh{padding:12px 14px 8px;font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+.dialog .dh .sp{flex:1}
+.dialog .dh .x{color:var(--label-3);font-weight:400;cursor:default}
+.dialog .db{padding:0 14px 12px}
+.dialog .df{padding:10px 14px;border-top:1px solid var(--border-1);display:flex;gap:8px;justify-content:flex-end;align-items:center;background:var(--bg-1)}
+.bfield{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.bfield label{font-size:11px;color:var(--label-2)}
+.bfield input,.bfield textarea{width:100%;border:1px solid var(--border-2);border-radius:7px;padding:7px 9px;font:inherit;color:var(--label-1);background:var(--bg-base);outline:none}
+.bfield textarea{min-height:76px;resize:vertical;line-height:1.6}
+.bfield .hint{font-size:11px;color:var(--label-3)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.chip{border:1px solid var(--border-2);background:var(--bg-base);border-radius:999px;padding:4px 10px;font-size:11.5px;color:var(--label-1);cursor:default}
+.chip:hover{background:var(--bg-2)}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn{border:1px solid var(--border-2);background:var(--bg-base);border-radius:8px;padding:6px 12px;font:inherit;color:var(--label-1);cursor:default}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--label-2)}
+.btn:disabled{opacity:.5}
+.preview{background:var(--bg-2);border-radius:8px;padding:8px 10px;font-size:11.5px;color:var(--label-2);line-height:1.65;white-space:pre-wrap;max-height:130px;overflow:auto;font-family:Consolas,monospace}
+.branch{background:var(--bg-base);border:1px solid var(--border-1);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.7}
+.branch i{display:block;font-style:normal;color:var(--label-2)}
+.branch b{color:var(--label-1)}
+.warnbox{background:#fff8e6;border:1px solid #f1dc9a;border-radius:8px;padding:7px 10px;font-size:11.5px;color:#7a5b10;line-height:1.6;margin:8px 0}
+
+/* 画布示意 */
+.canvas{background:var(--bg-base);border:1px solid var(--border-1);border-radius:12px;padding:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.node{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:8px 13px;border:1px solid var(--border-2);background:#fff;font-size:12.5px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.node.sel{border-color:var(--brand);box-shadow:0 0 0 2px rgba(59,111,224,.18)}
+.node .tg{font-size:10.5px;color:var(--label-2);border:1px solid var(--border-1);border-radius:999px;padding:1px 7px}
+.arrow{color:var(--label-3);font-size:20px;line-height:1}
+</style>
+</head>
+<body>
+
+<h1>右键菜单 v2 草图 · 加两个新能力 + 重新分组</h1>
+<div class="sub">dsh-ym-mindmap · 一个菜单承载「编辑 / 绑定 / 子导图 / 交给 AI」，从 15 项平铺 → <b>5 组 + 2 个新动作</b>；并画出「子导图重新拼接」「节点分支交给 AI」的弹窗流程</div>
+
+<div class="note">
+  <b>两个新能力</b>：<br>
+  ① <b>把子导图重新拼接回原导图</b>：当前打开的是子导图时，在子导图的根（中心节点）上右键 → 「拼接回父导图」或「重新拼接到原导图」→ 把当前子图的整棵树挂回父图对应节点下（原来只有「前往 / 解绑」，没有“合并回原图”）。<br>
+  ② <b>把节点以下的分支交给 AI</b>：任意节点右键 → 「AI 处理此分支…」→ 弹窗填“你想让 AI 做什么” → 生成提示词（带上该节点 + 全部后代作为上下文）发给新会话，AI 先读分支再执行。<br>
+  菜单项多了，所以重新分组为：<b>顶部打开 / 编辑 / 子导图 / AI / 节点设置 / 删除</b>，长列表一律收进 2–3 行二级菜单。
+</div>
+
+<!-- ================= 1. 新版主菜单（含两个新入口） ================= -->
+<div class="sec">1 · 新版主菜单（普通节点）<small>比一版多了「AI」组；分组标题灰字，危险项底部标红</small></div>
+<div class="row">
+  <div class="col">
+    <h3>主菜单 · 普通节点</h3>
+    <div class="menu" role="menu" aria-label="v2 主菜单">
+      <div class="ctx-now"><span class="dot"></span><span class="nm">dsh-ym-mindmap 思维导图</span></div>
+      <div class="mh">编辑</div>
+      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi"><span class="ic">↥</span><span class="lb">父节点</span><span class="kb">Ctrl+↵</span></button>
+      <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
+      <div class="sep"></div>
+      <div class="mh">挂载</div>
+      <button class="mi"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">👤</span><span class="lb">绑会话…</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">🧭</span><span class="lb">新建子导图</span></button>
+      <div class="sep"></div>
+      <div class="mh">交给 AI</div>
+      <button class="mi ai"><span class="ic">✦</span><span class="lb">AI 处理此分支…</span><span class="arrow">▸</span></button>
+      <div class="sep"></div>
+      <div class="mh">节点</div>
+      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:250px;font-size:11.5px">
+      「AI 处理此分支…」带上 <b>该节点 + 全部后代</b> 的文本作为上下文；点开先弹窗问「要做什么」，再发提示词。
+    </div>
+  </div>
+
+  <!-- 编辑组里打开/占位 -->
+  <div class="col">
+    <h3>特殊节点时顶部多一行</h3>
+    <div class="menu" role="menu" style="width:236px" aria-label="文档节点 v2">
+      <div class="ctx-now"><span class="dot"></span><span class="nm">📄 示例-入门指南.md</span></div>
+      <button class="mi accent"><span class="ic">👁</span><span class="lb">打开（预览 / 编辑）</span><span class="kb">↵</span></button>
+      <div class="sep"></div>
+      <div class="mh">编辑</div>
+      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑文档</span></button>
+      <div class="sep"></div>
+      <div class="mh">挂载</div>
+      <div class="mi disabled"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="kb">已绑定</span></div>
+      <div class="mi disabled"><span class="ic">👤</span><span class="lb">绑会话…</span><span class="kb">互斥</span></div>
+      <button class="mi"><span class="ic">🧭</span><span class="lb">新建子导图</span></button>
+      <div class="sep"></div>
+      <div class="mh">交给 AI</div>
+      <button class="mi ai"><span class="ic">✦</span><span class="lb">AI 处理此分支…</span><span class="arrow">▸</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:250px;font-size:11.5px">
+      已绑文档时，挂载组里另外两项置灰（节点绑定是互斥的：doc / session / map 只能挂一个）。
+    </div>
+  </div>
+
+  <!-- 子导图节点 -->
+  <div class="col">
+    <h3>子导图节点（含“拼回”入口）</h3>
+    <div class="menu" role="menu" style="width:236px" aria-label="子导图节点 v2">
+      <div class="ctx-now"><span class="dot"></span><span class="nm">🧭 检索详图</span></div>
+      <button class="mi accent"><span class="ic">↗</span><span class="lb">前往该思维导图</span></button>
+      <button class="mi accent"><span class="ic">⤵</span><span class="lb">重新拼接到原导图</span><span class="badge">合并</span></button>
+      <div class="sep"></div>
+      <div class="mh">编辑</div>
+      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑子导图</span></button>
+      <div class="sep"></div>
+      <div class="mh">交给 AI</div>
+      <button class="mi ai"><span class="ic">✦</span><span class="lb">AI 处理此分支…</span><span class="arrow">▸</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:250px;font-size:11.5px">
+      「重新拼接到原导图」只在子导图节点上出现 → 把子图整棵树（根换成该节点 / 或作为子树）合并回父图。
+    </div>
+  </div>
+</div>
+
+<!-- ================= 2. 子导图「重新拼接」流程 ================= -->
+<div class="sec">2 · 「重新拼接到原导图」交互流程<small>当前在子导图里（面包屑：根 › 子图）</small></div>
+<div class="row">
+  <div class="col">
+    <h3>① 在子导图根节点上右键</h3>
+    <div class="canvas">
+      <span class="node"><span>检索详图</span><span class="tg">子图根</span></span>
+      <span class="arrow">←</span>
+      <span class="node"><span>召回</span></span>
+      <span class="node"><span>重排</span></span>
+    </div>
+    <div class="note" style="max-width:420px">
+      两种做法任选：<b>①在子图根节点上右键</b>（当前面包屑在子图里）→ 出现「重新拼接到原导图」；<br>
+      <b>②在父图里右键子导图节点</b> → 同样出现「重新拼接到原导图」。两者最终效果一样。
+    </div>
+  </div>
+  <div class="col">
+    <h3>② 确认弹窗（防止误把别人展开的图拼乱）</h3>
+    <div class="dialog">
+      <div class="dh"><span>⤵ 重新拼接到原导图</span><span class="sp"></span><span class="x">✕</span></div>
+      <div class="db">
+        <div class="note" style="margin:2px 0 8px">
+          把子导图 <b>「检索详图」</b> 合并回原导图的 <b>「检索」</b> 节点下。
+        </div>
+        <div class="branch">
+          <b>合并方式</b>
+          <i>● 子图根 → 作为「检索」的子节点挂上去（保留中心主题层级）</i>
+          <i>○ 子图根替换「检索」（把子图根的内容直接填进「检索」节点）</i>
+        </div>
+        <div class="warnbox">
+          提示：原导图里已经挂过 <b>「检索详图」</b> 的节点会保留一个 <span class="tg">子导图</span> 标；<br>
+          拼接后子图文件 <code>.dsh/mindmaps/检索详图.md</code> 仍然保留（可再次前往），不会删文件。
+        </div>
+        <div class="bfield" style="margin-bottom:2px">
+          <label>合并后是否保留「子导图」节点？</label>
+          <div class="chips">
+            <span class="chip on">保留节点、把内容作为子节点展开</span>
+            <span class="chip">不保留，纯展开</span>
+          </div>
+        </div>
+      </div>
+      <div class="df">
+        <button class="btn ghost">取消</button>
+        <button class="btn primary">合并到「检索」</button>
+      </div>
+    </div>
+    <div class="note" style="max-width:420px;font-size:11.5px">
+      合并写父图（<code>.dsh/mindmap.md</code>）与子图（可选写回）各自落盘；完成后 toast「已拼接 N 个节点 → 父图/检索」并自动回到父图。
+    </div>
+  </div>
+</div>
+
+<!-- ================= 3. AI 处理此分支流程 ================= -->
+<div class="sec">3 · 「AI 处理此分支…」交互流程<small>先问要做什么 → 带上下文发提示词 → 新会话里 AI 读分支再执行</small></div>
+<div class="row">
+  <div class="col" style="flex:1 1 420px">
+    <h3>① 弹窗：先问「你想让 AI 做什么？」</h3>
+    <div class="dialog" style="width:100%;max-width:560px">
+      <div class="dh"><span>✦ AI 处理此分支</span><span class="sp"></span><span class="x">✕</span></div>
+      <div class="db">
+        <div class="note" style="margin:2px 0 8px">
+          节点：<b>「检索详图」</b> <span class="tagline">分支 3 个节点</span>
+        </div>
+        <div class="bfield">
+          <label>你想让 AI 做什么？</label>
+          <textarea placeholder="例：按这些节点补一份实施方案，别改我原来的标题；或：把这几个分支合并成一个更清晰的分类">根据下面的分支内容，帮我补一份“检索优化”的实施方案（保留现有节点名，不重排主体）</textarea>
+          <span class="hint">必填。AI 会先读取这个节点下面所有节点，再结合你的要求执行。</span>
+        </div>
+        <div class="bfield" style="margin-bottom:2px">
+          <label>圈选范围（默认：该节点 + 全部后代）</label>
+          <div class="chips">
+            <span class="chip on">含本节点</span>
+            <span class="chip on">全部后代（3）</span>
+            <span class="chip">只看直接子节点</span>
+          </div>
+        </div>
+        <div class="bfield" style="margin-bottom:0">
+          <label>把分支内容作为上下文（点开可预览）</label>
+          <div class="preview">## 检索详图
+- 召回
+  - 向量检索
+  - 关键词
+- 重排
+  - 交叉编码器</div>
+          <span class="hint">这段会自动放进提示词；AI 会先读它再按你的要求执行。</span>
+        </div>
+      </div>
+      <div class="df">
+        <button class="btn ghost">取消</button>
+        <button class="btn">生成并预览提示词</button>
+        <button class="btn primary">发给 AI</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="col" style="flex:0 1 430px;min-width:360px">
+    <h3>② 生成的提示词（发给新会话）</h3>
+    <div class="dialog" style="width:100%">
+      <div class="dh"><span>发送给 AI 的提示词</span><span class="sp"></span><span class="x">可编辑</span></div>
+      <div class="db">
+        <div class="preview" style="max-height:250px;font-size:11px;line-height:1.65">请先读取我当前思维导图里「检索详图」节点下的所有节点作为上下文，然后按我的要求执行。
+
+【分支上下文】该节点及全部后代（共 3 个）：
+- 检索详图
+  - 召回
+    - 向量检索
+    - 关键词
+  - 重排
+    - 交叉编码器
+
+【我的要求】
+根据下面的分支内容，帮我补一份“检索优化”的实施方案（保留现有节点名，不重排主体）
+
+【约束】
+- 先 mindmap_read 读取当前导图，确认「检索详图」节点的真实结构再动手；
+- 不要改动无关节点；改完用 mindmap_save 写回；
+- 如需新增节点，挂在该分支下。</div>
+      </div>
+      <div class="df">
+        <button class="btn ghost">返回修改</button>
+        <button class="btn primary">发给 AI</button>
+      </div>
+    </div>
+    <div class="note" style="font-size:11.5px;max-width:430px">
+      发送 = 新建会话（同「从对话生成」的 <code>connectWorkspace</code>）+ 把这段提示词作为第一条消息发出去；用户可跳去会话里看 AI 执行。
+    </div>
+  </div>
+</div>
+
+<!-- ================= 4. 规格 & 取舍 ================= -->
+<div class="sec">4 · 排版规格（实现时照这个来）</div>
+<table style="border-collapse:collapse;font-size:12.5px;max-width:980px;width:100%">
+  <tr style="text-align:left;color:var(--label-2)"><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">项</th><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">规格</th></tr>
+  <tr><td style="padding:6px 8px"><b>宽度</b></td><td style="padding:6px 8px">固定 236px（含长文案的项用省略号）；行高 28px；图标列 18px、标签列 flex、快捷键/▸ 靠右</td></tr>
+  <tr><td style="padding:6px 8px"><b>分组</b></td><td style="padding:6px 8px">编辑（改名/子节点/同级/父节点/折叠）→ 挂载（挂文件/绑会话/新建子导图）→ 交给 AI（AI 处理此分支）→ 节点（主题色）→ 删除。分组之间 <code>.sep</code>，组标题 <code>.mh</code> 灰字 10.5px</td></tr>
+  <tr><td style="padding:6px 8px"><b>顶部上下文</b></td><td style="padding:6px 8px">一行当前节点名（可带 📄/👤/🧭/颜色点），让用户确认“改的是哪个节点”</td></tr>
+  <tr><td style="padding:6px 8px"><b>AI 眼</b></td><td style="padding:6px 8px">「交给 AI」组用紫色（品牌没有 AI 色，暂定 <code>#7a4dd8</code>）区分；hover 淡紫 <code>#f3edfd</code></td></tr>
+  <tr><td style="padding:6px 8px"><b>危险项</b></td><td style="padding:6px 8px">删除（底部）、解绑（编辑组底部）标红 <code>--error</code>；hover <code>#fdecec</code></td></tr>
+  <tr><td style="padding:6px 8px"><b>互斥置灰</b></td><td style="padding:6px 8px">已绑文档时，挂载组的「挂文件…/绑会话…」置灰并标「已绑定」；已绑会话/子图同理</td></tr>
+  <tr><td style="padding:6px 8px"><b>二级菜单</b></td><td style="padding:6px 8px">主题色（色板 + 清除）、AI 处理此分支（进入弹窗，不是子菜单；▸ 只在有子菜单时显示）</td></tr>
+  <tr><td style="padding:6px 8px"><b>弹窗</b></td><td style="padding:6px 8px">AI 弹窗宽 ≤ 560px：标题 + 节点名/分支数徽标 + 必填 textarea + 范围 chips + 可展开的上下文预览 + 取消/生成并预览/发给 AI</td></tr>
+  <tr><td style="padding:6px 8px"><b>拼接弹窗</b></td><td style="padding:6px 8px">宽 420px：说明“子图 → 原导图哪个节点下” + 两种合并方式（radio）+ 是否保留「子导图」节点 + 取消/合并</td></tr>
+</table>
+
+<!-- ================= 5. 要动哪里 ================= -->
+<div class="sec">5 · 要改的话动哪些地方</div>
+<table style="border-collapse:collapse;font-size:12.5px;max-width:980px;width:100%">
+  <tr style="text-align:left;color:var(--label-2)"><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">位置</th><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">改什么</th></tr>
+  <tr><td style="padding:6px 8px"><code>src/client/components/MindMapView.jsx</code></td><td style="padding:6px 8px"><code>ContextMenuView</code> 分组 + 新项；新增 <code>AiBranchDialog</code>（弹窗）、<code>mergeChildMap()</code>（拼接到父图）；<code>onMenuAction</code> 加 <code>aiBranch</code> / <code>mergeMap</code></td></tr>
+  <tr><td style="padding:6px 8px"><code>src/host/maps.js</code></td><td style="padding:6px 8px">加「合并回父图」的纯函数：<code>mergeChildIntoParent(parentTree, nodeId, childTree, opts)</code>（nodeId 可选：根/子图节点）；改名不冲突</td></tr>
+  <tr><td style="padding:6px 8px"><code>src/host/routes.js</code></td><td style="padding:6px 8px">可选：<code>POST /map/merge</code>（服务端合并并写盘）；若只在客户端做（读子图 → 合并 → <code>POST /save</code>）可省</td></tr>
+  <tr><td style="padding:6px 8px"><code>src/client/lib/</code></td><td style="padding:6px 8px">新增纯函数 <code>subtreeText(node)</code> / <code>buildBranchPrompt(node, requirement)</code>（可单测，不碰 DOM）</td></tr>
+  <tr><td style="padding:6px 8px"><code>src/client/styles/preview-port.css</code></td><td style="padding:6px 8px"><code>.ctxmenu</code> v2 分组/危险/AI 配色；<code>.mmdialg</code> 弹窗样式</td></tr>
+  <tr><td style="padding:6px 8px">测试</td><td style="padding:6px 8px">新增 <code>tests/subtree-prompt.test.cjs</code>（上下文文本 + 提示词）；<code>tests/childmap-create.test.cjs</code> 加合并；ui-acceptance 更新菜单断言</td></tr>
+</table>
+
+<div class="note" style="margin-top:16px">
+  <b>待你拍板的点：</b>
+  ① 拼接：合并后子图文件保留还是删除？（建议保留，只合并内容）
+  ② 拼接：子图根是「挂成子节点」还是「替换父节点」？（建议默认挂成子节点，弹窗里可选）
+  ③ AI：范围默认「该节点 + 全部后代」；要不要“只看直接子节点”选项？（草图里给了）
+  ④ AI：发给新会话还是发到当前会话？（草图按「新建会话」，复用从对话生成）
+</div>
+
+<div class="note" style="margin-top:4px;color:var(--label-3)">图例：✦ 交给 AI · ⤵ 拼接 · ↗ 前往 · 🎨 主题色 · 🔗 解绑 · 🗑 删除 ｜ 这是草图，不含真实行为，也不改现有代码。</div>
+
+</body>
+</html>
