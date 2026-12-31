@@ -1398,6 +1398,8 @@ export function BindDocPanel({ React, workspaceId, nodeId, current, onPick, onPi
   return h('div', { className: 'mmd-bindpanel', 'data-mmd-panel': 'doc' },
     h('div', { className: 'bp-hdr' }, cur ? '更换文档' : '挂文件'),
     h('div', { className: 'bp-tabs' }, tabBtn('local', '本地文件'), tabBtn('url', '在线 URL')),
+    // 中段全部装进可滚动容器：内容再长也只滚中段，底部「取消/挂载」始终可见
+    h('div', { className: 'bp-scroll' },
     tab === 'local'
       ? h('div', { className: 'bp-zone' },
           h('input', { className: 'bp-input', placeholder: '搜索当前工作区的文件…', value: q, onChange: (e) => setQ(e.target.value) }),
@@ -1454,7 +1456,7 @@ export function BindDocPanel({ React, workspaceId, nodeId, current, onPick, onPi
         h('label', { className: 'bp-meta-lbl' }, '缩略图预览'),
         h('textarea', { className: 'bp-input bp-meta-input', 'data-mm-input': 'doc-preview', placeholder: summary?.summary || '给节点卡片的一句预览（留空则用正文前两行）', value: pvw, onChange: (e) => setPvw(e.target.value), rows: 2, spellCheck: false }),
       ),
-    ),
+    )),
     h('div', { className: 'bp-foot' },
       h('button', { className: 'bp-btn', onClick: onClose }, '取消'),
       h('button', { className: 'bp-btn primary', onClick: save, disabled: !canSave }, saveLabel)),

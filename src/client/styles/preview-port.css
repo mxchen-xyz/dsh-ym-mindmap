@@ -183,7 +183,7 @@
 .mmd-rename button:hover{filter:brightness(.96);}
 
 /* ── 挂文档 / 绑会话面板（DSH 风格：跟 ctxmenu 一致：bg-overlay + border-l2 + 裸 button hover 高亮） ── */
-.mmd-bindpanel{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:220;width:340px;max-height:70vh;display:flex;flex-direction:column;overflow:hidden;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12.5px;color:var(--dsw-alias-label-primary)}
+.mmd-bindpanel{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:220;width:340px;max-height:76vh;display:flex;flex-direction:column;overflow:hidden;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12.5px;color:var(--dsw-alias-label-primary)}
 .mmd-bindpanel .bp-hdr{padding:6px 10px 4px;font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .mmd-bindpanel .bp-tabs{display:flex;gap:2px;padding:0 4px 4px}
 .mmd-bindpanel .bp-tab{border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:5px 10px;border-radius:6px;font:inherit;cursor:pointer}
@@ -200,7 +200,12 @@
 .mmd-bindpanel .bp-dot.waiting{background:var(--dsw-alias-state-warn-primary)}
 .mmd-bindpanel .bp-dot.error{background:var(--dsw-alias-state-error-primary)}
 .mmd-bindpanel .bp-empty{padding:8px 10px;color:var(--dsw-alias-label-secondary)}
-.mmd-bindpanel .bp-foot{display:flex;justify-content:flex-end;gap:4px;padding:4px}
+.mmd-bindpanel .bp-foot{display:flex;justify-content:flex-end;gap:4px;padding:4px;flex:none}
+/* 中段滚动容器：节点卡片加进来后面板可能超高 → 滚中段、footer 固定可见 */
+.mmd-bindpanel .bp-scroll{flex:1;min-height:0;overflow-y:auto;padding-bottom:2px}
+/* 内层树的滚动交给外层统一处理，避免双滚动条 */
+.mmd-bindpanel .bp-scroll .bp-tree{max-height:none}
+.mmd-bindpanel .bp-scroll .bp-list{max-height:none}
 .mmd-bindpanel .bp-btn{border:none;background:transparent;color:var(--dsw-alias-label-primary);padding:5px 10px;border-radius:6px;font:inherit;cursor:pointer}
 .mmd-bindpanel .bp-btn:hover{background:var(--dsw-alias-bg-layer-2)}
 .mmd-bindpanel .bp-btn.primary{background:var(--dsw-alias-brand-primary);color:#fff}
