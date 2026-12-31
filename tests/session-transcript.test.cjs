@@ -16,6 +16,7 @@ function fakeReq(method, url) {
   return req
 }
 
+;const BASE = process.env.PLUGIN_BASE || '/dsh-ym-mindmap'
 ;(async () => {
   const { transcriptFromEvents } = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'host', 'sessionTranscript.js')).href)
 
@@ -48,23 +49,23 @@ function fakeReq(method, url) {
   const handle = createHandler(ctx)
   const call = async (m, u) => { const res = fakeRes(); await handle(fakeReq(m, u), res); return res }
 
-  let r = await call('GET', '/dsh-ym-mindmap/session-messages?sessionId=s1')
+  let r = await call('GET', `${BASE}/session-messages?sessionId=s1`)
   let j = JSON.parse(r.body)
   assert.equal(j.ok, true)
   assert.equal(j.total, 4)
   assert.equal(j.messages.length, 4)
   assert.equal(j.messages[0].text, '你好')
 
-  r = await call('GET', '/dsh-ym-mindmap/session-messages?sessionId=s1&limit=2')
+  r = await call('GET', `${BASE}/session-messages?sessionId=s1&limit=2`)
   j = JSON.parse(r.body)
   assert.equal(j.messages.length, 2)
   assert.equal(j.truncated, true)
 
-  r = await call('GET', '/dsh-ym-mindmap/session-messages')
+  r = await call('GET', `${BASE}/session-messages`)
   assert.equal(r.status, 400)
   assert.equal(JSON.parse(r.body).ok, false)
 
-  r = await call('GET', '/dsh-ym-mindmap/session-messages?sessionId=nope')
+  r = await call('GET', `${BASE}/session-messages?sessionId=nope`)
   j = JSON.parse(r.body)
   assert.equal(j.ok, false, '读不到的会话返回 ok:false')
 

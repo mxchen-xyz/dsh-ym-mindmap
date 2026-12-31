@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>移植方案 · dsh-drawio 离线画布 → dsh-ym-mindmap</title>
+<style>
+:root{--bg:#f7f8fa;--card:#ffffff;--bd:#dfe3ea;--bd2:#cfd5e0;--tx:#1b1f27;--mu:#6b7280;--acc:#3b6fe0;--ok:#1f9d55;--warn:#b45309;--bad:#c0392b;--lay:#eef2f8}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 34px 70px;background:var(--bg);color:var(--tx);font:14px/1.7 "Microsoft YaHei UI","Segoe UI",system-ui,sans-serif}
+h1{font-size:21px;margin:0 0 4px}
+.sub{color:var(--mu);font-size:12.5px;margin-bottom:20px;max-width:1000px}
+h2{font-size:16px;margin:30px 0 10px;padding-left:10px;border-left:4px solid var(--acc)}
+h3{font-size:13.5px;margin:16px 0 6px}
+p{margin:6px 0}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:var(--lay);padding:1px 5px;border-radius:4px}
+pre{margin:8px 0;padding:12px 14px;background:#0f172a;color:#dbe7ff;border-radius:8px;font:12px/1.6 Consolas,"Cascadia Mono",monospace;overflow:auto;white-space:pre}
+pre code{background:transparent;color:inherit;padding:0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin:10px 0}
+.badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--bd2);color:var(--mu);margin-right:6px;vertical-align:2px}
+.badge.ok{color:var(--ok);border-color:#9bd3b2;background:#f0faf4}
+.badge.bad{color:var(--bad);border-color:#e6b0a8;background:#fdf3f1}
+.badge.warn{color:var(--warn);border-color:#e6c08a;background:#fff8ec}
+.cols{display:flex;gap:16px;flex-wrap:wrap}
+.cols > .card{flex:1 1 380px;min-width:320px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;background:#fff;margin:8px 0 4px}
+th,td{border:1px solid var(--bd);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--lay);font-weight:600;white-space:nowrap}
+td code{font-size:11.5px}
+.flow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin:10px 0}
+.fstep{flex:1 1 160px;min-width:150px;background:#fff;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55}
+.fstep b{display:block;font-size:12.5px;margin-bottom:2px}
+.fstep .n{display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--acc);color:#fff;font-size:11px;text-align:center;line-height:18px;margin-right:5px}
+.fstep.acc{border-color:#b9c9f3;background:#f5f9ff}
+.fstep.dark{background:#1e293b;color:#e2e8f0;border-color:#334155}
+.arrow{align-self:center;color:var(--mu);font-size:16px}
+ul{margin:4px 0 4px 18px;padding:0}
+li{margin:3px 0}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:4px 10px;font-size:12.5px}
+.kv dt{color:var(--mu)}
+.kv dd{margin:0}
+.risk td:first-child{white-space:nowrap}
+.okmark{color:var(--ok);font-weight:600}
+.badmark{color:var(--bad);font-weight:600}
+.toc{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:8px 14px;font-size:12.5px;display:flex;gap:18px;flex-wrap:wrap;margin-bottom:6px}
+.toc a{color:var(--acc);text-decoration:none}
+.callout{border-left:3px solid var(--acc);background:#f3f7ff;padding:8px 12px;border-radius:0 8px 8px 0;font-size:12.5px;margin:8px 0}
+.callout.warn{border-left-color:var(--warn);background:#fff8ec}
+footer{margin-top:26px;color:var(--mu);font-size:12px;border-top:1px dashed var(--bd2);padding-top:10px}
+</style>
+</head>
+<body>
+
+<h1>移植方案 · 把 <code>dsh-drawio</code> 的「本地离线 draw.io 画布」搬进 <code>dsh-ym-mindmap</code></h1>
+<div class="sub">方案稿，供审核；<b>审核通过后才动手改代码</b>。参考仓库：<code>C:\Users\mxche\Workspace\Projects\日常\dsh-drawio</code>（@civilization/dsh-drawio 1.0.0，内置 draw.io 31.4.5 精简静态运行时，离线可用）。目标插件：<code>C:\Users\mxche\Workspace\Projects\日常\dsh-ym-mindmap</code>（dev 分支，当前 drawio 画布用的是三分之一：只做了“在线 embed 模式”，访问不通就提示）。</div>
+
+<div class="toc">
+  <a href="#s1">1 为什么要移植</a><a href="#s2">2 参考实现拆解</a><a href="#s3">3 目标架构</a><a href="#s4">4 文件迁移</a><a href="#s5">5 改造清单（逐文件）</a><a href="#s6">6 交互与窗口</a><a href="#s7">7 风险与对策</a><a href="#s8">8 验收</a><a href="#s9">9 工作量 / 待确认</a>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2 id="s1">1 · 为什么要移植（现状）</h2>
+<div class="cols">
+  <div class="card">
+    <h3>我们现在的 drawio 画布（仅在线）</h3>
+    <ul>
+      <li><code>DrawioCanvasModal.jsx</code>：iframe 指 <code>https://embed.diagrams.net/?embed=1&amp;proto=json</code></li>
+      <li>协议：<code>init → load → autosave/save → POST /docraw/save</code></li>
+      <li>12 秒没收到 <code>init</code> → 显示「无法访问 draw.io 官方编辑器」</li>
+      <li>实测 DSH Electron 里 <code>init</code> 没回来（被网络/iframe 环境卡住）→ 只能看提示，画不了</li>
+    </ul>
+    <p><span class="badge bad">痛点</span>必须能访问外网 <code>embed.diagrams.net</code>，不满足「离线/稳定」。</p>
+  </div>
+  <div class="card">
+    <h3>参考仓库怎么解决</h3>
+    <p>不连 diagrams.net，把 draw.io 的<b>完整网页编辑器</b>（app.min.js + stencils + shapes + css…）当静态资源放在插件 <code>vendor/drawio/</code> 里，由 DSH host 的 webServer 从本地提供 → iframe 直接指向本地 URL。仍是同一套 embed JSON 协议，只是「服务器」换成我们自己的 DSH host。</p>
+    <p><code>vendor/drawio</code> 约 <b>42.8 MB</b>（2434 个文件；app.min.js 9.7MB、stencils 7.7MB、extensions 3.9MB、shapes 1.5MB…）。</p>
+    <p><span class="badge ok">收益</span>离线可用、不依赖 diagrams.net、协议与现有一致。</p>
+  </div>
+</div>
+
+<!-- ============ 2 ============ -->
+<h2 id="s2">2 · 参考实现拆解（<code>dsh-drawio</code>：host + client 两半）</h2>
+<p>参考插件就是一个「提供本地 draw.io 运行时路径 + 读写 .drawio 文件」的小后端，外加一个右侧 tab。它分四块：</p>
+
+<table>
+  <tr><th>块</th><th>参考位置</th><th>做什么</th><th>要点 / 我们来用吗</th></tr>
+  <tr>
+    <td><b>① 静态运行时路由</b></td>
+    <td><code>src/index.js:317</code> <code>serveRuntime</code><br><code>ctx.webServer.register({kind:'prefix', path:'/dsh-drawio/runtime'})</code> (L35)</td>
+    <td>把 <code>vendor/drawio/</code> 当静态目录按 MIME 流出去（带长缓存）。</td>
+    <td>只用几行：<code>createReadStream</code> + mime + 防路径穿越。<span class="okmark">照搬</span></td>
+  </tr>
+  <tr>
+    <td><b>② 文件 API 路由</b></td>
+    <td><code>src/index.js:93</code> <code>serveCanvasApi</code> → <code>/dsh-drawio/api/{stat,read,write,watch,save-image}</code></td>
+    <td>读：返回 <code>{content, version}</code>；写：<code>replaceIfVersion</code>（乐观锁，version 不匹配 → 409 conflict）；<code>get</code> watch 是 SSE（<code>fs.watch</code> 目录 + 120ms 去抖 + 25s 心跳），供「外部/AI 改了文件 → 画布自动刷新」。</td>
+    <td>必须（但可简化）：我们已有 <code>/docraw</code>、<code>/docraw/save</code>，可扩展或在 <code>/dsh-ym-mindmap</code> 下新增 <code>/drawio/{read,write,watch}</code> 子路由。<span class="okmark">要</span></td>
+  </tr>
+  <tr>
+    <td><b>③ 模型工具（AI）</b></td>
+    <td><code>src/index.js:37-90</code> <code>drawio_inspect / drawio_edit / drawio_write</code>；<code>src/xml.js</code>（normalize + 编辑 + 压缩页 pako 解码）；<code>skills/drawio-operation/SKILL.md</code></td>
+    <td>AI 能读结构（页/节点/边/几何）、按 ops 批量改图、整套写；分「增量编辑」与「整篇写」。</td>
+    <td><span class="badge">可选</span>不在本次最小目标里；首期可以不做，后续再加（我们的 AI 已经能经 <code>mindmap_doc_*</code> 挂文件，drawio 内容可让 AI 直接改 XML/或以后接这套工具）。</td>
+  </tr>
+  <tr>
+    <td><b>④ 右侧 tab 前端</b></td>
+    <td><code>src/client/index.tsx</code>：<code>sidebarRightTabs.register({patterns:['dsh-resource://file/**/*.drawio','*.drawio'], priority:'extension'})</code>；<code>slots.inject('sidebar.right.pane.tab', key=…)</code>；<code>DrawioCanvas</code> = iframe(<code>/dsh-drawio/runtime/index.html?embed=1&amp;proto=json&amp;spin=1&amp;offline=1&amp;local=1&amp;ui=min&amp;libraries=1&amp;configure=1&amp;noExitBtn=1&amp;saveAndExit=0&amp;dark=…</code>)；<code>load/autosave/save</code> 协议；350ms 防抖写回；<code>EventSource</code> 监听外部改动；导出 PNG/SVG/XML-PNG；地址解析用 DSH 的 <code>parseFileAddress</code>。</td>
+    <td>「文件树双击 .drawio → 右侧画布」的完整交互。</td>
+    <td><span class="badge">看取舍</span>我们 mindmap 节点点击是自己的 Modal（已在用）；<b>可保留 Modal</b>，只把 iframe src 从「远程 embed」换成「本地 runtime」。<b>右侧 tab</b> 要不要顺带做？见 §6 决策点。</td>
+  </tr>
+</table>
+
+<h3>关键：它怎么让本地 draw.io 当编辑器</h3>
+<pre><code>iframe  src = 本插件 host 的静态路由 →  vendor/drawio/index.html?embed=1&amp;proto=json&amp;offline=1&amp;local=1&amp;ui=min&amp;libraries=1&amp;noExitBtn=1&amp;saveAndExit=0&amp;dark=…
+
+draw.io 启动（index.html → bootstrap.js → PreConfig.js → app.min.js → PostConfig.js）
+PreConfig.js 里把关键开关关掉（这就是「离线」的全部秘密）：
+  window.EXPORT_URL = null / DRAWIO_BASE_URL=null / DRAWIO_VIEWER_URL=null / DRAW_MATH_URL=null
+  urlParams: offline=1, local=1, plugins=0, sync=manual
+  DRAWIO_CONFIG.compressXml = false     ← 文件保持未压缩 XML
+  serviceWorker 全部 unregister        ← 防止旧 SW 抢请求
+
+握手（与在线 embed 完全同协议）：
+  editor → parent : {event:'configure'}   → 回 {action:'configure', config:{compressXml:false, …}}
+  editor → parent : {event:'init'}        → 回 {action:'load', xml, autosave:1, title, dark, fit:1, border:56, noExitBtn:1}
+  editor → parent : {event:'autosave'|'save', xml}  → 350ms 防抖 → 写文件（带 version 乐观锁）
+  写文件：ctx.fs.writeText(target, xml, {kind:'replaceIfVersion', version})，version 变 → 409 conflict 提示</code></pre>
+
+<div class="callout">参考里 <code>PreConfig.js</code> 的注释写得很直白：「DSH-local draw.io configuration. No cloud or external service is required.」<br>所以它的离线 = <b>静态资源本地 + URL 参数关闭云功能</b>，draw.io 本体还是同一个 app.min.js（Apache-2.0，见 <code>THIRD_PARTY_NOTICES.md</code>）。</div>
+
+<h3>参考运行时用了哪些分子（vendor/drawio/js）</h3>
+<table>
+  <tr><th>文件</th><th>大小</th><th>作用</th></tr>
+  <tr><td><code>js/app.min.js</code></td><td>≈ 9.7 MB</td><td>draw.io 全量编辑器（核心）</td></tr>
+  <tr><td><code>js/stencils.min.js</code></td><td>≈ 7.7 MB</td><td>形状模板</td></tr>
+  <tr><td><code>js/extensions.min.js</code></td><td>≈ 3.9 MB</td><td>插件/ELK/Mermaid 等</td></tr>
+  <tr><td><code>js/shapes-14-6-5.min.js</code></td><td>≈ 1.5 MB</td><td>形状库</td></tr>
+  <tr><td><code>js/bootstrap.js / main.js / PreConfig.js / PostConfig.js</code></td><td>&lt; 15 KB</td><td>加载器 + 离线/本地配置（改这里就是改行为）</td></tr>
+  <tr><td><code>styles/ · images/ · img/ · shapes/ · mxgraph/ · resources/ · math4/ · plantuml/</code></td><td>其余</td><td>样式/图标/资源</td></tr>
+</table>
+
+<!-- ============ 3 ============ -->
+<h2 id="s3">3 · 目标架构（移植进 <code>dsh-ym-mindmap</code>）</h2>
+<div class="flow">
+  <div class="fstep"><span class="n">1</span><b>点 drawio 节点</b>MindMapView 的 <code>openDrawio(path)</code> 读 <code>.drawio</code> 文本 → 打开画布弹窗</div>
+  <div class="arrow">→</div>
+  <div class="fstep acc"><span class="n">2</span><b>画布弹窗</b>iframe <code>src = /dsh-ym-mindmap/runtime/index.html?embed=1&amp;proto=json&amp;offline=1&amp;local=1…</code>（本地 host 静态提供）</div>
+  <div class="arrow">→</div>
+  <div class="fstep dark"><span class="n">3</span><b>draw.io 编辑器</b>（app.min.js 本地）<code>init → load(xml) → autosave/save(xml)</code></div>
+  <div class="arrow">→</div>
+  <div class="fstep"><span class="n">4</span><b>写回</b>客户端 350ms 防抖 → <code>POST /dsh-ym-mindmap/drawio/save</code>（或复用 <code>/docraw/save</code> + version）→ 写工作区 .drawio</div>
+</div>
+<ul>
+  <li><b>iframe 跟父页面同源</b>（都由 DSH host 提供）→ 不需要 <code>sandbox</code> 互相放行；通信仍用 JSON 字符串 <code>postMessage(msg, window.location.origin)</code>，接收端 <code>event.source === frame.contentWindow</code> 校验（参考就是这么做的）。</li>
+  <li><b>不连外网</b>：draw.io 里的导出也走本地（<code>export</code> 消息在 iframe 内生成 PNG/SVG，父窗口收下保存/下载）。</li>
+  <li><b>数据格式</b>：<code>compressXml:false</code> 让保存保持未压缩 XML → Git diff 可读，我们现有 <code>drawioModel.js</code> 解析也能读（它只读非压缩；压缩页可后续补 pako 解码）。</li>
+</ul>
+
+<h3>我们要新增的三样东西</h3>
+<table>
+  <tr><th>新增</th><th>内容</th><th>规模</th></tr>
+  <tr><td><b>A. vendor 运行时</b></td><td>从 <code>dsh-drawio/vendor/drawio/</code> 复制到 <code>dsh-ym-mindmap/vendor/drawio/</code>（或做一层「引用」——见 §4），并保留 LICENSE/THIRD_PARTY_NOTICES。</td><td>≈ 43 MB / 2434 文件（静态资源，一次性）</td></tr>
+  <tr><td><b>B. host 路由</b></td><td>在 <code>src/host/routes.js</code>（或新建 <code>src/host/drawio.js</code>）加：<code>GET /dsh-ym-mindmap/runtime/*</code> 静态文件；<code>POST /dsh-ym-mindmap/drawio/save</code> 带 version 校验；<code>GET /dsh-ym-mindmap/drawio/watch</code> SSE（可选，首期可不做）。</td><td>≈ 120–160 行</td></tr>
+  <tr><td><b>C. 画布弹窗改造</b></td><td><code>DrawioCanvasModal.jsx</code>：iframe 改本地 src；协议按参考补 <code>configure</code> 事件、<code>fit/border/title/dark/noExitBtn</code> 参数、把「12 秒超时提示」改为本地加载失败兜底（一般不会发生）；<b>去掉「只能连官方」的限制</b>。</td><td>≈ 60 行改动</td></tr>
+</table>
+
+<!-- ============ 4 ============ -->
+<h2 id="s4">4 · 文件怎么搬运（vendor 运行时 43 MB）</h2>
+<div class="cols">
+  <div class="card">
+    <h3>方案①：直接复制（简单、稳）</h3>
+    <p><code>dsh-drawio/vendor/drawio/</code> → <code>dsh-ym-mindmap/vendor/drawio/</code>，git 里作为一个大目录提交一次；<code>package.json files</code> 加 <code>vendor</code>；<code>.gitignore</code> 不再忽略。</p>
+    <p>• 优点：不依赖别的仓库存在；发布包自包含；与参考一致<br>• 缺点：仓库变大（~43 MB）；<code>npm pack</code> 慢</p>
+  </div>
+  <div class="card">
+    <h3>方案②：构建时拉取/链接（不复制）</h3>
+    <p>写个脚本从本地 <code>../dsh-drawio/vendor/drawio</code> 建 junction/复制到 <code>vendor/drawio</code>（dev 环境）；发布前再打进包。</p>
+    <p>• 优点：仓库不背大文件<br>• 缺点：别的机器 / 发布包要先跑脚本；依赖外部目录的存在</p>
+  </div>
+</div>
+<div class="callout warn">建议：<b>方案①（直接复制）</b>，因为我们在本机 profile 里是给 desktop 用的；43MB 对这个仓库可接受。同时把 <code>dsh-drawio</code> 的 <code>THIRD_PARTY_NOTICES.md</code> 内容并进我方 <code>docs/</code>（Apache-2.0 + 署名 draw.io）。</div>
+
+<h3>参考里 vendor 目录的结构（要整棵搬，不能只搬 js）</h3>
+<pre><code>vendor/drawio/
+├── index.html        ← 壳：<script src="js/bootstrap.js"> + <script src="js/main.js">
+├── VERSION           ← 31.4.5
+├── service-worker.js
+├── js/               ← app.min.js / stencils.min.js / extensions.min.js / shapes-14-6-5.min.js /
+│                       bootstrap.js / main.js / PreConfig.js / PostConfig.js / plantuml/
+├── styles/           ← grapheditor.css …
+├── images/ img/      ← 图标
+├── shapes/           ← 形状定义
+├── mxgraph/          ← mxGraph 资源
+├── resources/ math4/ ← 其它
+└── （无在线模板库/云盘代码：参考已经裁剪过）</code></pre>
+
+<!-- ============ 5 ============ -->
+<h2 id="s5">5 · 改造清单（逐文件，含参考行号）</h2>
+<table>
+  <tr><th>文件</th><th>参考 | 现状</th><th>改动</th></tr>
+  <tr>
+    <td><code>src/host/drawioRuntime.js</code><br>（新，或并入 routes.js）</td>
+    <td>参考 <code>src/index.js:317-350</code> <code>serveRuntime</code></td>
+    <td>实现静态文件服务：<code>path = /dsh-ym-mindmap/runtime/*</code> → 读 <code>vendor/drawio/*</code>；防穿越（<code>relative</code> 不以 <code>..</code> 开头）；MIME 表；<code>cache-control: immutable</code>；HEAD 支持；加 <code>X-Content-Type-Options: nosniff</code>。兼容我们现在的 <code>BASE</code>（dev 版是 <code>/dsh-ym-mindmap-dev</code>，要用常量拼，不要写死）。</td>
+  </tr>
+  <tr>
+    <td><code>src/host/routes.js</code></td>
+    <td>参考 <code>serveCanvasApi</code>（L93）/ <code>serveWatchSse</code>（L148）</td>
+    <td>加 <code>POST /drawio/save</code>：body <code>{workspaceId, path, content, version?}</code>，<code>confine</code> 限工作区 + 只允许 <code>.drawio</code> + 10MB 上限；<b>乐观锁</b>：用 <code>stat.mtimeMs/size</code> 或内容 hash 当 version，不匹配回 409 + 当前 version；写 <code>ctx.fs.writeText</code> 或我们现有 <code>writeFile</code>（我们 host 没用 <code>ctx.fs</code>，直接用 node fs——需自己算 version，见下）。<br>加 <code>GET /drawio/read</code>（返回 <code>{text, version}</code>）若有需要；<code>/file-preview</code> 现有 drawio 分支可保留。</td>
+  </tr>
+  <tr>
+    <td><code>src/client/components/DrawioCanvasModal.jsx</code></td>
+    <td>现状：只连 <code>https://embed.diagrams.net</code>，12s 超时提示</td>
+    <td>① <code>EMBED_URL</code> → 本地 <code>`${BASE}/runtime/index.html?embed=1&proto=json&spin=1&offline=1&local=1&ui=min&libraries=1&configure=1&noExitBtn=1&saveAndExit=0`</code>；② origin 校验改为 <code>event.source === frame.contentWindow &amp;&amp; event.origin === window.location.origin</code>（参考 <code>index.tsx:386</code>）；③ 加 <code>event:'configure'</code> → 回 <code>{action:'configure', config:{compressXml:false, enableCssDarkMode:true, defaultLibraries:'general;uml;er;bpmn;flowchart;basic;arrows2', enabledLibraries:null}}</code>（参考 L390-391）；④ <code>load</code> 消息带上 <code>title/fit:1/border:56/noExitBtn:1/saveAndExit:0</code>（参考 L393）；⑤ 删除「连不上就提示」的 12s 超时 → 改为 iframe <code>onerror</code>/资源 404 才提示；⑥ 保留现有保存通道 <code>saveText</code>（升级成带 version 的保存）。</td>
+  </tr>
+  <tr>
+    <td><code>src/host/routes.js</code> 的 <code>/docraw/save</code></td>
+    <td>现状：允许 md + drawio 文本直接覆盖</td>
+    <td>保留兼容（不破坏现有调用）；新画布走带版本的 <code>/drawio/save</code>，避免并发覆盖。</td>
+  </tr>
+  <tr>
+    <td><code>package.json</code> · <code>build.mjs</code></td>
+    <td>—</td>
+    <td><code>files</code> 加 <code>vendor</code>；build 不动（vendor 不打包进 client.js，只复制/存在磁盘上）。</td>
+  </tr>
+  <tr>
+    <td><code>tests/drawio.test.cjs</code></td>
+    <td>现状：断言 <code>embed.diagrams.net</code>、无内置画布</td>
+    <td>改成：iframe 指向 <code>/dsh-ym-mindmap/runtime/index.html</code>（本地）；runtime 静态路由 200 且不含外链；save 带 version 冲突 409；可保留「不接 diagrams.net」断言。</td>
+  </tr>
+  <tr>
+    <td><code>docs/</code></td>
+    <td>参考 <code>THIRD_PARTY_NOTICES.md</code> / README</td>
+    <td>加 <code>第三方声明.md</code>（draw.io Apache-2.0，31.4.5，仅本地运行时）；更新 README 的 drawio 一节。</td>
+  </tr>
+  <tr>
+    <td><span class="badge">可选</span> <code>src/client/index.js</code> / 新 <code>DrawioTab</code></td>
+    <td>参考 <code>index.tsx:14-38</code></td>
+    <td>若要做「右侧 tab 打开 .drawio」（不是弹窗），需 <code>sidebarRightTabs.register({patterns, priority})</code> + <code>slots.inject('sidebar.right.pane.tab')</code>。<b>但这与已装的 <code>dsh-drawio-chat</code>/<code>dsh-better-sidebar</code> 抢地址，需要排优先级（参考的注释说明整地址 glob 才能赢）。</b></td>
+  </tr>
+</table>
+
+<h3>保存协议细节（我们 host 没用 <code>ctx.fs</code>，用 node fs 自己算版本）</h3>
+<pre><code>GET  /file-preview?path=diagrams/x.drawio       → {kind:'drawio', text, version?}
+POST /drawio/save {workspaceId, path, content, baseVersion}
+      const stat = await stat(abs)             // mtimeMs + size 或 sha1(content)
+      const cur = `${stat.mtimeMs}:${stat.size}`（或 hash）
+      if (baseVersion && baseVersion !== cur) → 409 {conflict:true, current:cur}
+      await writeFile(abs, content, 'utf8')
+      return {ok:true, version: 新的版本}
+
+客户端：
+  load 时记住 version；autosave/save 收到 xml → 350ms 防抖 → 带着 baseVersion 调 save
+  409 → 显示「文件已被外部修改」+ 「重新载入」按钮（丢弃本地/或覆盖二选一）
+  成功 → 更新 version 与「已保存」状态</code></pre>
+
+<!-- ============ 6 ============ -->
+<h2 id="s6">6 · 交互与窗口：弹窗 vs 右侧 tab</h2>
+<div class="cols">
+  <div class="card">
+    <h3>最小改动（推荐首期）</h3>
+    <p>保持现在的 <b>Modal 弹窗</b>（点节点卡片 → 弹出画布）。只把 iframe 的「服务器」从 diagrams.net 换成自己的 host。用户感受与现在一样：点节点 → 画布 → 改 → 自动保存。</p>
+    <ul><li>不动 <code>sidebarRightTabs</code>，不和 <code>dsh-drawio-chat</code> 冲突</li><li>代码几乎只改 <code>DrawioCanvasModal.jsx</code> 一个组件</li><li>缺点：不是右侧栏，不能停靠/拆分</li></ul>
+  </div>
+  <div class="card">
+    <h3>顺带做「右侧 tab」（参考那样）</h3>
+    <p>让 .drawio 在 DSH 文件树双击也直接开画布。<b>风险</b>：现在 profile 已装 <code>dsh-drawio-chat</code> 和 <code>dsh-better-sidebar</code>，它们也在抢 .drawio 地址；<code>sidebarRightTabs</code> 的候选排序按「优先级档→命中模式长度→注册序」，我们的 <code>dsh-resource://file/**/*.drawio</code> 与 drawio-chat 同样长度 → 看注册顺序，可能被它抢。要做就得确认谁的优先级高，否则两个插件会打架。</p>
+    <p><span class="badge warn">建议</span>首期不做；要做得先做冲突测试，或只在我们的 Modal 里用。</p>
+  </div>
+</div>
+
+<!-- ============ 7 ============ -->
+<h2 id="s7">7 · 风险与对策</h2>
+<table class="risk">
+  <tr><th>风险</th><th>说明</th><th>对策</th></tr>
+  <tr><td>43 MB vendor 进 git</td><td>仓库体积大、npm pack 慢</td><td>可接受（方案①）；或 git LFS / 构建时复制（方案②）。用户选。</td></tr>
+  <tr><td>与已有 drawio 插件抢 tab</td><td>drawio-chat / better-sidebar 也认 .drawio</td><td>首期只用 Modal 不开右侧 tab，完全无冲突。</td></tr>
+  <tr><td>draw.io 运行时里还有网络请求</td><td>参考的 PreConfig 已设 EXPORT_URL=null 等，但 app.min.js 默认可能试图连 diagrams.net（字体/图标等）</td><td>照抄 PreConfig + 参考的「CSP frame-src none」思路；DSH 页面 CSP 管不到同源 iframe 内部，但可在 <code>index.html</code> 里加 meta CSP 限制 <code>connect-src 'self'</code>。验收时看 Network 有无外联。</td></tr>
+  <tr><td>压缩编码的 .drawio</td><td>用户文件可能是旧版 drawio 的压缩格式（base64 的 deflate）</td><td>运行时本身能读；写回由 draw.io 以 <code>compressXml:false</code> 吐出未压缩。我们的 <code>drawioModel.js</code> 暂不解析压缩页（只影响节点卡片缩略图，不影响编辑）。可选：加 pako 解码。</td></tr>
+  <tr><td>并发修改</td><td>用户在画布改、AI/别处也在改同一 .drawio</td><td>version 乐观锁 409 + 提示重载；可选做 <code>/drawio/watch</code> SSE 自动刷新（参考有，首期可不做）。</td></tr>
+  <tr><td>文件大小上限</td><td>参考 10 MB</td><td>沿用；我们的 <code>MAX_SAVE_BYTES</code> 是 2MB（文档用），给 drawio 单独放宽 10MB。</td></tr>
+  <tr><td>许可</td><td>draw.io 是 Apache-2.0；参考的 vendor 已裁剪掉云/模板</td><td>保留 LICENSE + THIRD_PARTY_NOTICES 署名，不宣称官方背书。</td></tr>
+</table>
+
+<!-- ============ 8 ============ -->
+<h2 id="s8">8 · 验收标准</h2>
+<ul>
+  <li>点示例工作区的「审批流程 drawio 图」节点 → <b>弹出 draw.io 完整编辑器画面</b>（工具栏/形状库/画布可见），<b>断网也正常</b>。</li>
+  <li>在画布里拖一个节点/改一个字 → 350ms 后工作区 <code>diagrams/示例-审批流程.drawio</code> 的 <code>mxGeometry</code>/<code>value</code> 变化；底部状态「已保存」。</li>
+  <li>「＋ 新建文件 → Draw.io 图表」建出的空文件能在画布里直接画。</li>
+  <li>打开旧压缩格式 .drawio 也能显示、能编辑保存（保存后为未压缩）。</li>
+  <li>并发：外部改文件后画布内再保存 → 提示冲突并要求重载，不静默覆盖。</li>
+  <li>全量测试：<code>node tests/run-all.cjs</code> 通过；构建产物里不再有 <code>embed.diagrams.net</code>。</li>
+  <li>不引入对 <code>dsh-drawio</code>/<code>DrawAI</code> 的运行期依赖（拷贝 vendor 静态资源是数据，不是代码链接）。</li>
+</ul>
+
+<!-- ============ 9 ============ -->
+<h2 id="s9">9 · 工作量 / 需要你确认的点</h2>
+<div class="cols">
+  <div class="card">
+    <h3>估算</h3>
+    <dl class="kv">
+      <dt>vendor 复制</dt><dd>~1 分钟（43MB）</dd>
+      <dt>host 静态路由</dt><dd>~60 行，含测试</dd>
+      <dt>save + version 乐观锁</dt><dd>~60 行</dd>
+      <dt>Modal 改本地 src + configure</dt><dd>~40 行改动</dd>
+      <dt>测试更新</dt><dd>~40 行</dd>
+      <dt>合计</dt><dd>约 1 小时工作量，单次提交</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h3>请确认（回复即可）</h3>
+    <ul>
+      <li><b>Q1</b> vendor 放哪：① 直接复制进 <code>dsh-ym-mindmap/vendor/drawio/</code>（推荐）；② 不复制、运行时指到 <code>../dsh-drawio/vendor/drawio</code>（省空间，但依赖那个目录在）。</li>
+      <li><b>Q2</b> 窗口形态：<b>保持现在的弹窗</b>（推荐首期）还是同时做右侧 tab？（右侧 tab 会跟已装的 drawio-chat/better-sidebar 抢 .drawio。）</li>
+      <li><b>Q3</b> 是否顺带做「外部改了文件自动刷新」（SSE watch）？可后做。</li>
+      <li><b>Q4</b> 导出：先不做（draw.io 工具栏里的导出走本地即可），还是要我们父窗口加「下载 PNG/SVG」？（参考有，可后做。）</li>
+    </ul>
+  </div>
+</div>
+
+<footer>方案稿 · 生成于 2026-12-31 · 参考仓库本地副本：<code>C:\Users\mxche\Workspace\Projects\日常\dsh-drawio</code>（src/index.js、src/client/index.tsx、src/client/address.js、src/xml.js、vendor/drawio/js/PreConfig.js）· 本稿<b>未改任何代码</b>，等待审核。</footer>
+
+</body>
+</html>

@@ -8,13 +8,16 @@ import { BASE } from '../shared/constants.js'
 import { createHandler } from './routes.js'
 import { createTools } from './tools.js'
 import { normalizeConfig } from './state/config.js'
+import { WebappInstaller } from './webappInstall.js'
 
 export const inject = ['webServer', 'workspaceRegistry', 'tools']
 
 export function apply(ctx, config) {
   const cfg = normalizeConfig(config)
+  // draw.io webapp 安装器：首次点开 .drawio 时按需下载/解压到 ~/.dsh/storages/dsh-ym-mindmap。
+  const installer = new WebappInstaller()
   const disposeRoutes = ctx.effect(
-    () => ctx.webServer.register({ kind: 'prefix', path: BASE, handler: createHandler(ctx) }),
+    () => ctx.webServer.register({ kind: 'prefix', path: BASE, handler: createHandler(ctx, { installer }) }),
     'dsh-ym-mindmap routes',
   )
   const disposers = []

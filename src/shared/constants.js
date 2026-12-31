@@ -8,6 +8,9 @@ export const BASE = '/dsh-ym-mindmap'
 /** 插件 id（cordis 行 id、slot 归属）。 */
 export const PLUGIN_ID = 'dsh-ym-mindmap'
 
+/** 工具名前缀：正式包为空串（工具名保持 mindmap_*）；dev 构建可设成独立前缀，进程内两个包共存不冲突。 */
+export const TOOL_PREFIX = ''
+
 /** 导图文件相对工作区根的路径（一个工作区只有一张）。 */
 export const MAP_FILE = '.dsh/mindmap.md'
 

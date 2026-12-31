@@ -88,12 +88,53 @@
 .zoomrow button{background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;width:28px;height:26px;padding:0;cursor:pointer;color:var(--dsw-alias-label-secondary)}
 .hintbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:11.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:4px 12px;z-index:5;white-space:nowrap}
 
-/* 右键上下文菜单 */
-.ctxmenu{position:fixed;z-index:300;display:none;flex-direction:column;min-width:168px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12.5px}
+/* 右键上下文菜单 v2：分组 + 图标列 + 快捷键 + 危险项 + 二级菜单 */
+.ctxmenu{position:fixed;z-index:300;display:none;flex-direction:column;width:276px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:12.5px;user-select:none}
 .ctxmenu.show{display:flex}
-.ctxmenu button{border:none;background:transparent;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer;color:var(--dsw-alias-label-primary);font:inherit}
-.ctxmenu button:hover{background:var(--dsw-alias-bg-layer-2)}
-.ctxmenu .sep{height:1px;background:var(--dsw-alias-border-l1);margin:3px 4px}
+.ctxmenu .ctxhead{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);padding:6px 9px 4px;border-bottom:1px solid var(--dsw-alias-border-l1);margin-bottom:2px}
+.ctxmenu .ctxhead .dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-brand-primary);flex:none}
+.ctxmenu .ctxhead .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctxmenu .ctxgroup{display:flex;flex-direction:column}
+.ctxmenu .sep{height:1px;background:var(--dsw-alias-border-l1);margin:4px 6px}
+.ctxmenu .mh{font-size:10.5px;color:var(--dsw-alias-label-secondary);opacity:.72;letter-spacing:.04em;padding:5px 9px 2px}
+.ctxmenu .mi{display:flex;align-items:center;gap:9px;width:100%;border:none;background:transparent;text-align:left;padding:7px 9px;border-radius:6px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer}
+.ctxmenu .mi .ic{width:18px;flex:none;text-align:center;font-size:13.5px;line-height:1;color:var(--dsw-alias-label-secondary)}
+.ctxmenu .mi .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctxmenu .mi .kb{flex:none;font-size:11px;font-family:Consolas,"Cascadia Mono",monospace;color:var(--dsw-alias-label-secondary);opacity:.75}
+.ctxmenu .mi .arrow{flex:none;font-size:11px;color:var(--dsw-alias-label-secondary);opacity:.75}
+.ctxmenu .mi:hover{background:var(--dsw-alias-bg-layer-2)}
+.ctxmenu .mi.accent{color:var(--dsw-alias-brand-primary)}
+.ctxmenu .mi.accent .ic{color:var(--dsw-alias-brand-primary)}
+.ctxmenu .mi.ai{color:#7a4dd8}
+.ctxmenu .mi.ai .ic{color:#7a4dd8}
+.ctxmenu .mi.ai:hover{background:color-mix(in srgb,#7a4dd8 12%,transparent)}
+.ctxmenu .mi.danger{color:var(--dsw-alias-state-error-primary)}
+.ctxmenu .mi.danger .ic{color:var(--dsw-alias-state-error-primary)}
+.ctxmenu .mi.danger:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
+.ctxmenu .mi.disabled{opacity:.42;cursor:default}
+.ctxmenu .mi.disabled:hover{background:transparent}
+/* 动作小按钮：图标+文字左右并排、左对齐（同一行横排多个；矮而紧凑） */
+.ctxmenu .mmenu-row{display:flex;gap:2px;padding:2px 2px 4px;flex-wrap:wrap}
+.ctxmenu .mtile{flex:1 1 auto;min-width:0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:3px;border:none;background:transparent;border-radius:6px;padding:5px 4px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;white-space:nowrap}
+.ctxmenu .mtile:hover{background:var(--dsw-alias-bg-layer-2)}
+.ctxmenu .mtile .ti{flex:none;font-size:12px;line-height:1;color:var(--dsw-alias-label-secondary)}
+.ctxmenu .mtile .tl{font-size:11px;line-height:1.2;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctxmenu .mtile .tn{font-size:10px;line-height:1.2;color:var(--dsw-alias-label-secondary);opacity:.75;white-space:nowrap;flex:none}
+.ctxmenu .mtile.accent{color:var(--dsw-alias-brand-primary)}
+.ctxmenu .mtile.accent .ti{color:var(--dsw-alias-brand-primary)}
+.ctxmenu .mtile.ai{color:#7a4dd8}
+.ctxmenu .mtile.ai .ti{color:#7a4dd8}
+.ctxmenu .mtile.ai:hover{background:color-mix(in srgb,#7a4dd8 12%,transparent)}
+.ctxmenu .mtile.danger{color:var(--dsw-alias-state-error-primary)}
+.ctxmenu .mtile.danger .ti{color:var(--dsw-alias-state-error-primary)}
+.ctxmenu .mtile.disabled{opacity:.42;cursor:default}
+.ctxmenu .mtile.disabled:hover{background:transparent}
+.ctxmenu .mtile.on{background:var(--dsw-alias-bg-layer-2)}
+/* 节点主题色：点击后在菜单内下方展开（不浮侧边） */
+.ctxmenu .ctxpalette{margin:2px 4px 4px;padding:4px 4px 2px;border-top:1px solid var(--dsw-alias-border-l1)}
+.ctxmenu .ctxpalette .smh{font-size:10.5px;color:var(--dsw-alias-label-secondary);opacity:.72;padding:3px 5px 2px}
+.ctxmenu .ctxswatch{display:flex;flex-wrap:wrap;gap:6px;padding:6px 9px 4px}
+.ctxmenu .ctxcolor{width:20px;height:20px;border-radius:50%;display:block;border:2px solid var(--dsw-alias-bg-overlay);box-shadow:0 0 0 1px var(--dsw-alias-border-l2);cursor:pointer;padding:0}
 
 /* 右侧格式面板（XMind 的「格式」面板，可收起） */
 .fmtpanel{position:absolute;right:0;top:0;bottom:0;width:236px;background:var(--dsw-alias-bg-overlay);border-left:1px solid var(--dsw-alias-border-l1);padding:12px;font-size:12px;color:var(--dsw-alias-label-secondary);z-index:4}
@@ -142,7 +183,7 @@
 .mmd-rename button:hover{filter:brightness(.96);}
 
 /* ── 挂文档 / 绑会话面板（DSH 风格：跟 ctxmenu 一致：bg-overlay + border-l2 + 裸 button hover 高亮） ── */
-.mmd-bindpanel{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:220;width:340px;max-height:70vh;display:flex;flex-direction:column;overflow:hidden;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12.5px;color:var(--dsw-alias-label-primary)}
+.mmd-bindpanel{position:fixed;left:50%;top:140px;transform:translateX(-50%);z-index:1200;width:340px;max-height:76vh;display:flex;flex-direction:column;overflow:hidden;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12.5px;color:var(--dsw-alias-label-primary)}
 .mmd-bindpanel .bp-hdr{padding:6px 10px 4px;font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .mmd-bindpanel .bp-tabs{display:flex;gap:2px;padding:0 4px 4px}
 .mmd-bindpanel .bp-tab{border:none;background:transparent;color:var(--dsw-alias-label-secondary);padding:5px 10px;border-radius:6px;font:inherit;cursor:pointer}
@@ -159,7 +200,12 @@
 .mmd-bindpanel .bp-dot.waiting{background:var(--dsw-alias-state-warn-primary)}
 .mmd-bindpanel .bp-dot.error{background:var(--dsw-alias-state-error-primary)}
 .mmd-bindpanel .bp-empty{padding:8px 10px;color:var(--dsw-alias-label-secondary)}
-.mmd-bindpanel .bp-foot{display:flex;justify-content:flex-end;gap:4px;padding:4px}
+.mmd-bindpanel .bp-foot{display:flex;justify-content:flex-end;gap:4px;padding:4px;flex:none}
+/* 中段滚动容器：节点卡片加进来后面板可能超高 → 滚中段、footer 固定可见 */
+.mmd-bindpanel .bp-scroll{flex:1;min-height:0;overflow-y:auto;padding-bottom:2px}
+/* 内层树的滚动交给外层统一处理，避免双滚动条 */
+.mmd-bindpanel .bp-scroll .bp-tree{max-height:none}
+.mmd-bindpanel .bp-scroll .bp-list{max-height:none}
 .mmd-bindpanel .bp-btn{border:none;background:transparent;color:var(--dsw-alias-label-primary);padding:5px 10px;border-radius:6px;font:inherit;cursor:pointer}
 .mmd-bindpanel .bp-btn:hover{background:var(--dsw-alias-bg-layer-2)}
 .mmd-bindpanel .bp-btn.primary{background:var(--dsw-alias-brand-primary);color:#fff}
@@ -170,6 +216,9 @@
 .mmd-bindpanel .bp-card{margin:4px 2px;padding:8px 10px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}
 .mmd-bindpanel .bp-card .bp-ct{font-weight:600}
 .mmd-bindpanel .bp-card .bp-cs{font-size:11.5px;color:var(--dsw-alias-label-secondary);margin-top:2px}
+.mmd-bindpanel .bp-meta-row{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+.mmd-bindpanel .bp-meta-lbl{font-size:11px;color:var(--dsw-alias-label-secondary)}
+.mmd-bindpanel .bp-meta-input{margin:0;resize:vertical}
 .mmd-bindpanel .bp-loading{padding:8px 10px;color:var(--dsw-alias-label-secondary)}
 /* 挂文件 · 目录树 + 新建 */
 .mmd-bindpanel{width:400px}
@@ -181,6 +230,21 @@
 .mmd-bindpanel .bp-inline-new .bp-input{margin:0;flex:1}
 .mmd-bindpanel .bp-hint{font-size:11px;color:var(--dsw-alias-label-secondary);padding:2px 4px 2px}
 .mmd-bindpanel .bp-hint.err{color:var(--dsw-alias-state-error-primary)}
+/* AI 处理此分支（弹窗） */
+.mmd-aidialog{width:520px;max-width:calc(100vw - 32px)}
+.mmd-aidialog .bp-hdr{font-size:13px;font-weight:700;color:var(--dsw-alias-label-primary);padding:10px 12px 6px}
+.mmd-aidialog .bp-ai-node{display:flex;align-items:center;gap:8px;padding:2px 12px 8px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.mmd-aidialog .bp-ai-node b{color:var(--dsw-alias-label-primary);font-weight:700}
+.mmd-aidialog .bp-ai-count{font-size:11px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:1px 8px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.mmd-aidialog .bp-ai-body{padding:0 12px 4px;display:flex;flex-direction:column;gap:4px}
+.mmd-aidialog .bp-ai-label{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.mmd-aidialog .bp-input{border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);padding:8px 10px;font:inherit;line-height:1.5;resize:vertical;outline:none}
+.mmd-aidialog .bp-input:focus{border-color:var(--dsw-alias-brand-primary)}
+.mmd-aidialog .bp-hint{font-size:11px;color:var(--dsw-alias-label-secondary);padding:2px 2px}
+.mmd-aidialog .bp-hint-err{color:var(--dsw-alias-state-error-primary)}
+.mmd-aidialog .bp-foot{padding:8px 12px 10px;border-top:1px solid var(--dsw-alias-border-l1);margin-top:4px}
+.mmd-aidialog .bp-btn.primary{background:#7a4dd8;color:#fff}
+.mmd-aidialog .bp-btn.primary:disabled{opacity:.45}
 .mmd-bindpanel .bp-tree{border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);max-height:38vh;overflow:auto;padding:2px;margin-bottom:4px}
 .mmd-bindpanel .bp-trow{display:flex;align-items:center;gap:4px;width:100%;border:none;background:transparent;text-align:left;padding:4px 6px;border-radius:5px;font:inherit;color:var(--dsw-alias-label-primary);cursor:pointer;white-space:nowrap}
 .mmd-bindpanel .bp-trow:hover{background:var(--dsw-alias-bg-layer-2)}
@@ -280,3 +344,32 @@
 .exportbtn:disabled{opacity:.72;cursor:default}
 .exportbtn.err{color:#c2413c;border-color:#e64553}
 </style>
+
+/* 子导图重新拼接弹窗 */
+.mmd-mgdialog{width:440px;max-width:calc(100vw - 32px)}
+.mmd-mgdialog .bp-hdr{font-size:13px;font-weight:700;color:var(--dsw-alias-label-primary);padding:10px 12px 6px}
+.mmd-mgdialog .bp-mg-body{padding:0 12px 8px;display:flex;flex-direction:column;gap:6px}
+.mmd-mgdialog .bp-mg-note{font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.mmd-mgdialog .bp-mg-note b{color:var(--dsw-alias-label-primary)}
+.mmd-mgdialog .bp-mg-label{font-size:11.5px;color:var(--dsw-alias-label-secondary);margin-top:2px}
+.mmd-mgdialog .bp-mg-radio{display:flex;align-items:flex-start;gap:6px;padding:6px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;font-size:12px;color:var(--dsw-alias-label-primary);cursor:pointer}
+.mmd-mgdialog .bp-mg-radio.on{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
+.mmd-mgdialog .bp-mg-radio input{margin-top:2px}
+.mmd-mgdialog .bp-foot{padding:8px 12px 10px;border-top:1px solid var(--dsw-alias-border-l1);margin-top:4px}
+
+/* ---------- 内置 drawio 画布编辑器 Modal ---------- */
+.mmd-drawio{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,94vw);height:min(760px,90vh);z-index:1000;display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.22);background:#fff;color:var(--dsw-alias-label-primary)}
+.mmd-drawio .mmd-docpage-hdr{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}
+.mmd-drawio .mmd-docpage-title{font-weight:700;font-size:13px;white-space:nowrap}
+.mmd-drawio .mmd-docpage-path{font-size:11.5px;color:var(--dsw-alias-label-secondary);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mmd-drawio .mmd-docpage-hdr button{border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:3px 9px;font-size:12px;background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}
+.mmd-drawio .mmd-docpage-hdr button.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff}
+.mmd-drawio .mmd-docpage-foot{display:flex;justify-content:space-between;padding:6px 14px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11.5px;color:var(--dsw-alias-label-secondary);flex:none}
+
+/* drawio 官方编辑器不可用提示 */
+.mmd-drawio-fail{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:24px;color:var(--dsw-alias-label-primary);font-size:13.5px}
+.mmd-drawio-fail-hint{font-size:12px;color:var(--dsw-alias-label-secondary);max-width:420px;line-height:1.7}
+
+/* drawio 画布（better-sidebar 编辑器内）：隐藏 better-sidebar 自带的路径输入行，
+   只保留我们自己的单条工具栏（对齐 dsh-drawio 的图一样式）。仅当我们的 viewer 渲染时生效。 */
+[data-sidebar-surface="editor"]:has(.mmd-drawio-viewer) > [class*="editorHeader"] { display: none !important; }

@@ -21,6 +21,7 @@ function fakeReq(method, url, body) {
   return req
 }
 
+;const BASE = process.env.PLUGIN_BASE || '/dsh-ym-mindmap'
 ;(async () => {
   const root = path.join(__dirname, '..')
   const { createHandler } = await import(pathToFileURL(path.join(root, 'src', 'host', 'routes.js')).href)
@@ -39,7 +40,7 @@ function fakeReq(method, url, body) {
   fs.writeFileSync(path.join(wsRoot, 'docs', '示例文件', '报告.pdf'), 'x', 'utf8')
 
   // ── GET /list 现在带 dirs 树（同时保留 entries 一维，旧调用方不受影响）──
-  let r = await call('GET', '/dsh-ym-mindmap/list?workspaceId=w1')
+  let r = await call('GET', `${BASE}/list?workspaceId=w1`)
   let j = JSON.parse(r.body)
   assert.ok(Array.isArray(j.entries) && j.entries.length >= 3, '/list 仍返回扁平 entries')
   assert.ok(Array.isArray(j.dirs), '/list 应带 dirs 目录树')
@@ -53,7 +54,7 @@ function fakeReq(method, url, body) {
   assert.ok(!j.dirs.some((x) => x.name === 'README.md'), '根文件不进 dirs')
 
   // ── POST /docraw/new：父目录自动建 + 自动补 .md + 数字题预填 ──
-  r = await call('POST', '/dsh-ym-mindmap/docraw/new', { workspaceId: 'w1', path: 'notes/方案' })
+  r = await call('POST', `${BASE}/docraw/new`, { workspaceId: 'w1', path: 'notes/方案' })
   j = JSON.parse(r.body)
   assert.equal(j.ok, true, '/docraw/new 应成功：' + r.body)
   assert.equal(j.path, 'notes/方案.md', '应自动补 .md')
@@ -62,27 +63,27 @@ function fakeReq(method, url, body) {
 
   // 再建一次同名 → 400 文件已存在，内容不被覆盖
   fs.writeFileSync(path.join(wsRoot, 'notes', '方案.md'), '有内容\n', 'utf8')
-  r = await call('POST', '/dsh-ym-mindmap/docraw/new', { workspaceId: 'w1', path: 'notes/方案.md' })
+  r = await call('POST', `${BASE}/docraw/new`, { workspaceId: 'w1', path: 'notes/方案.md' })
   j = JSON.parse(r.body)
   assert.equal(j.ok, false, '已存在应失败')
   assert.ok(/已存在/.test(j.error || ''), '错误要说明已存在：' + j.error)
   assert.equal(fs.readFileSync(path.join(wsRoot, 'notes', '方案.md'), 'utf8'), '有内容\n', '不能覆盖已有文件')
 
   // 越界 / 非 md
-  r = await call('POST', '/dsh-ym-mindmap/docraw/new', { workspaceId: 'w1', path: '../evil.md' })
+  r = await call('POST', `${BASE}/docraw/new`, { workspaceId: 'w1', path: '../evil.md' })
   assert.equal(JSON.parse(r.body).ok, false, '越界应失败')
-  r = await call('POST', '/dsh-ym-mindmap/docraw/new', { workspaceId: 'w1', path: 'bad.exe' })
+  r = await call('POST', `${BASE}/docraw/new`, { workspaceId: 'w1', path: 'bad.exe' })
   assert.equal(JSON.parse(r.body).ok, false, '非 md 应失败（自动补 .md 后就不是 .exe 了——检查是否补成 bad.exe.md）')
   // 注：bad.exe 没 .md 后缀 → 自动补成 bad.exe.md（合法 md 文件）—— 这里只断言没在根写 bad.exe
   assert.equal(fs.existsSync(path.join(wsRoot, 'bad.exe')), false)
 
   // 文件夹创建（空目录也进树）
-  r = await call('POST', '/dsh-ym-mindmap/folder/new', { workspaceId: 'w1', path: 'notes/2026-12' })
+  r = await call('POST', `${BASE}/folder/new`, { workspaceId: 'w1', path: 'notes/2026-12' })
   assert.equal(JSON.parse(r.body).ok, true, '/folder/new 应成功：' + r.body)
   assert.ok(fs.statSync(path.join(wsRoot, 'notes', '2026-12')).isDirectory())
-  r = await call('POST', '/dsh-ym-mindmap/folder/new', { workspaceId: 'w1', path: 'notes/2026-12' })
+  r = await call('POST', `${BASE}/folder/new`, { workspaceId: 'w1', path: 'notes/2026-12' })
   assert.equal(JSON.parse(r.body).ok, false, '重复建文件夹应失败')
-  r = await call('GET', '/dsh-ym-mindmap/list?workspaceId=w1')
+  r = await call('GET', `${BASE}/list?workspaceId=w1`)
   j = JSON.parse(r.body)
   const notes = j.dirs.find((x) => x.name === 'notes')
   assert.ok(notes.children.some((c) => c.name === '2026-12'), '空文件夹应出现在树里')

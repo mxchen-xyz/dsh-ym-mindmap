@@ -22,6 +22,7 @@ function fakeReq(method, url, body) {
   return req
 }
 
+;const BASE = process.env.PLUGIN_BASE || '/dsh-ym-mindmap'
 ;(async () => {
   const root = path.join(__dirname, '..')
   const { createHandler } = await import(pathToFileURL(path.join(root, 'src', 'host', 'routes.js')).href)
@@ -35,15 +36,15 @@ function fakeReq(method, url, body) {
   const call = async (m, u, b) => { const res = fakeRes(); await handle(fakeReq(m, u, b), res); return res }
 
   // 主图：根 + 一个节点「检索」
-  await call('POST', '/dsh-ym-mindmap/new', { workspaceId: 'w1' })
-  let j = JSON.parse((await call('GET', '/dsh-ym-mindmap/workspace?workspaceId=w1')).body)
+  await call('POST', `${BASE}/new`, { workspaceId: 'w1' })
+  let j = JSON.parse((await call('GET', `${BASE}/workspace?workspaceId=w1`)).body)
   const nodeId = j.tree.children[0] ? j.tree.children[0].id : 'root'
-  await call('POST', '/dsh-ym-mindmap/save', { workspaceId: 'w1', markdown: '# 根\n## 检索\n' })
-  j = JSON.parse((await call('GET', '/dsh-ym-mindmap/workspace?workspaceId=w1')).body)
+  await call('POST', `${BASE}/save`, { workspaceId: 'w1', markdown: '# 根\n## 检索\n' })
+  j = JSON.parse((await call('GET', `${BASE}/workspace?workspaceId=w1`)).body)
   const rid = j.tree.children[0].id
 
   // ── POST /map/new：只给 title 也能建，自动分配 mapId → 写 .dsh/mindmaps/<id>.md ──
-  let r = await call('POST', '/dsh-ym-mindmap/map/new', { workspaceId: 'w1', title: '检索详图' })
+  let r = await call('POST', `${BASE}/map/new`, { workspaceId: 'w1', title: '检索详图' })
   let out = JSON.parse(r.body)
   assert.equal(out.ok, true, '/map/new 应成功：' + r.body)
   assert.ok(out.mapId && maps.safeMapId(out.mapId), 'mapId 应合法：' + out.mapId)
@@ -54,31 +55,34 @@ function fakeReq(method, url, body) {
   assert.ok(fs.readFileSync(childFile, 'utf8').includes('检索详图'))
 
   // 同名再建一次 → mapId 不冲突
-  r = await call('POST', '/dsh-ym-mindmap/map/new', { workspaceId: 'w1', title: '检索详图' })
+  r = await call('POST', `${BASE}/map/new`, { workspaceId: 'w1', title: '检索详图' })
   const out2 = JSON.parse(r.body)
   assert.equal(out2.ok, true)
   assert.notEqual(out2.mapId, out.mapId, '同名再建应换一个 mapId')
 
   // 不是导图也能读：/map 能读到刚建的那张（前往可用）
-  r = await call('GET', `/dsh-ym-mindmap/map?workspaceId=w1&mapId=${encodeURIComponent(out.mapId)}`)
+  r = await call('GET', `${BASE}/map?workspaceId=w1&mapId=${encodeURIComponent(out.mapId)}`)
   const got = JSON.parse(r.body)
   assert.equal(got.exists, true, '新建的子图能被 /map 读到（点击前往）')
   assert.equal(got.tree.text, '检索详图')
 
   // 显式 mapId + 重复 → 400
-  r = await call('POST', '/dsh-ym-mindmap/map/new', { workspaceId: 'w1', mapId: out.mapId, title: 'x' })
+  r = await call('POST', `${BASE}/map/new`, { workspaceId: 'w1', mapId: out.mapId, title: 'x' })
   assert.equal(JSON.parse(r.body).ok, false)
   // 非法 mapId → 400
-  r = await call('POST', '/dsh-ym-mindmap/map/new', { workspaceId: 'w1', mapId: '../evil' })
+  r = await call('POST', `${BASE}/map/new`, { workspaceId: 'w1', mapId: '../evil' })
   assert.equal(JSON.parse(r.body).ok, false)
   // 未知工作区 → 404
-  r = await call('POST', '/dsh-ym-mindmap/map/new', { workspaceId: 'nope', title: 'x' })
+  r = await call('POST', `${BASE}/map/new`, { workspaceId: 'nope', title: 'x' })
   assert.equal(r.status, 404)
 
   // ── 工具 mindmap_map_create：建子图 + 挂到节点（写 mapRef） ──
   const tools = await import(pathToFileURL(path.join(root, 'src', 'host', 'tools.js')).href)
+  const { TOOL_PREFIX: _TP } = await import(pathToFileURL(path.join(root, 'src', 'shared', 'constants.js')).href)
+  const T = _TP || 'mindmap_'
+
   const defs = tools.createTools(ctx)
-  const mk = defs.find((d) => d.name === 'mindmap_map_create')
+  const mk = defs.find((d) => d.name === T + 'map_create')
   assert.ok(mk, '应有 mindmap_map_create 工具')
   const t = await mk.execute({ workspaceId: 'w1', nodeId: rid }, {})
   assert.equal(t.ok, true)
@@ -92,7 +96,7 @@ function fakeReq(method, url, body) {
 
   // ── 客户端：菜单有「新建子导图」+ 调 /map/new ──
   const view = fs.readFileSync(path.join(root, 'src', 'client', 'components', 'MindMapView.jsx'), 'utf8')
-  assert.ok(view.includes("createMap', '🧭 新建子导图"), '右键菜单应有 新建子导图 入口')
+  assert.ok(view.includes("act: 'createMap'") && view.includes("新建子导图"), '右键菜单应有 新建子导图 入口')
   assert.ok(view.includes('/map/new'), '客户端应调 /map/new')
   assert.ok(view.includes('doCreateChildMap'), '应接 doCreateChildMap')
   assert.ok(view.includes("case 'createMap'"), 'onMenuAction 应处理 createMap')

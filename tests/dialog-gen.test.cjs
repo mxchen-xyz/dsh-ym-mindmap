@@ -17,6 +17,9 @@ function hasNullBranch(schema) {
 
 ;(async () => {
   const tools = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'host', 'tools.js')).href)
+  const { TOOL_PREFIX: _TP } = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'shared', 'constants.js')).href)
+  const T = _TP || 'mindmap_'
+
   const wsRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ym-delta-'))
   const ws = { id: 'w1', path: wsRoot, title: 'T', sessionIds: ['s-a', 's-b'], getSessionHeaders: () => [] }
   const ctx = {
@@ -27,17 +30,17 @@ function hasNullBranch(schema) {
     },
   }
   const defs = tools.createTools(ctx)
-  const def = (n) => defs.find((d) => d.name === n)
+  const def = (n) => defs.find((d) => d.name === T + n)
 
   // P0-1：空状态（还没有 .dsh/mindmap.md）→ exists:false，tree:null，且 schema 允许 null
-  const read = def('mindmap_read')
+  const read = def('read')
   assert.ok(hasNullBranch(read.output.schema.properties.tree), 'mindmap_read.tree schema must allow null')
   const r0 = await read.execute({ workspaceId: 'w1' })
   assert.equal(r0.ok, true)
   assert.equal(r0.exists, false)
   assert.equal(r0.tree, null)
   assert.ok(read.output.render({}, r0)[0].text.includes('还没有思维导图'))
-  const mapRead = def('mindmap_map_read')
+  const mapRead = def('map_read')
   assert.ok(hasNullBranch(mapRead.output.schema.properties.tree), 'mindmap_map_read.tree schema must allow null')
 
   // P0-2：不传 workspaceId → 用 exec.agent.session.header.cwd 对上工作区
@@ -51,7 +54,7 @@ function hasNullBranch(schema) {
   await assert.rejects(() => read.execute({ workspaceId: wsRoot }), /workspace not found/)
 
   // 建导图 → 再读
-  await def('mindmap_save').execute({ workspaceId: 'w1', markdown: '# 根\n## 分支\n' })
+  await def('save').execute({ workspaceId: 'w1', markdown: '# 根\n## 分支\n' })
   const r2 = await read.execute({ workspaceId: 'w1' })
   assert.equal(r2.exists, true)
   assert.equal(r2.tree.text, '根')
@@ -62,7 +65,7 @@ function hasNullBranch(schema) {
   fs.writeFileSync(path.join(wsRoot, 'docs', 'b.md'), '# B')
   fs.writeFileSync(path.join(wsRoot, 'pic.png'), 'not md')
   fs.writeFileSync(path.join(wsRoot, 'sheet.xlsx'), 'not md')
-  const dl = def('mindmap_doc_list')
+  const dl = def('doc_list')
   const out = await dl.execute({ workspaceId: 'w1' })
   const paths = out.entries.map((e) => e.path)
   assert.deepEqual(paths.slice().sort(), ['a.md', 'docs/b.md'])
@@ -71,7 +74,7 @@ function hasNullBranch(schema) {
   assert.ok(!text.includes('pic.png'))
 
   // P0-2b：mindmap_session_list 标出 archived
-  const sl = def('mindmap_session_list')
+  const sl = def('session_list')
   assert.ok(sl, 'mindmap_session_list must exist')
   const sOut = await sl.execute({ workspaceId: 'w1' })
   assert.equal(sOut.sessions.length, 2)
@@ -85,7 +88,7 @@ function hasNullBranch(schema) {
   const jsx = fs.readFileSync(path.join(__dirname, '..', 'src', 'client', 'components', 'MindMapView.jsx'), 'utf8')
   assert.ok(jsx.includes('export function genPrompt(workspaceId)'))
   assert.ok(jsx.includes('genPrompt(workspaceId)'))
-  assert.ok(jsx.includes('mindmap_session_list'))
+  assert.ok(jsx.includes('session_list'), 'genPrompt 应提到会话列表工具（dev 下是 ${T}session_list）')
   assert.ok(jsx.includes('未归档'))
   assert.ok(jsx.includes('一级分支 3–8 个'))
 

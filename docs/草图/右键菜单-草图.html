@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-ym-mindmap · 草图：右键菜单优化（分组 / 图标列 / 次要层级 / 危险操作）</title>
+<style>
+:root{
+  --bg-base:#ffffff; --bg-1:#f7f8fa; --bg-2:#eef0f4; --overlay:#ffffff;
+  --border-1:#e6e8ee; --border-2:#d4d8e2; --brand:#3b6fe0;
+  --label-1:#1b1f27; --label-2:#6b7280; --label-3:#9aa1ad;
+  --error:#e5484d; --ok:#22a06b; --warn:#d99a1f;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;background:var(--bg-1);color:var(--label-1);font-size:14px;padding:24px 28px 60px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--label-2);font-size:12.5px;margin-bottom:22px}
+.sec{margin:30px 0 8px;font-size:15px;font-weight:700}
+.sec small{font-weight:400;color:var(--label-2);font-size:12px;margin-left:6px}
+.note{font-size:12.5px;color:var(--label-2);margin:6px 0 12px;line-height:1.75;max-width:820px}
+.note b{color:var(--label-1)}
+.row{display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:6px}
+.col h3{margin:0 0 2px;font-size:12.5px;font-weight:700;color:var(--label-2);letter-spacing:.02em}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:var(--bg-2);padding:1px 5px;border-radius:4px}
+
+/* ============ 面板外壳：菜单本体（两种状态共用） ============ */
+.menu{width:232px;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.16);font-size:12.5px;user-select:none}
+.mi{display:flex;align-items:center;gap:9px;width:100%;border:none;background:transparent;text-align:left;padding:7px 9px;border-radius:6px;color:var(--label-1);font:inherit;cursor:pointer}
+.mi .ic{width:18px;flex:none;text-align:center;font-size:13.5px;line-height:1;color:var(--label-2)}
+.mi .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi .kb{flex:none;color:var(--label-3);font-size:11px;font-family:Consolas,monospace}
+.mi .arrow{flex:none;color:var(--label-3);font-size:11px}
+.mi:hover{background:var(--bg-2)}
+.mi.danger{color:var(--error)}
+.mi.danger .ic{color:var(--error)}
+.mi.danger:hover{background:#fdecec}
+.mi.disabled{opacity:.4;cursor:default}
+.mi.disabled:hover{background:transparent}
+.sep{height:1px;background:var(--border-1);margin:4px 6px}
+.mh{font-size:10.5px;color:var(--label-3);padding:5px 9px 2px;letter-spacing:.04em}
+.ctx-now{font-size:11px;color:var(--label-2);padding:6px 9px 4px;border-bottom:1px solid var(--border-1);margin-bottom:2px;display:flex;align-items:center;gap:6px}
+.ctx-now .dot{width:7px;height:7px;border-radius:50%;background:var(--brand);flex:none}
+.ctx-now .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 子菜单示意（节点主题色） */
+.submenu{width:190px;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.16);font-size:12.5px;margin-left:8px}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;padding:6px 9px 4px}
+.swatches i{width:20px;height:20px;border-radius:50%;display:block;border:2px solid #fff;box-shadow:0 0 0 1px var(--border-2)}
+.smh{font-size:10.5px;color:var(--label-3);padding:5px 9px 2px}
+
+/* 旧版菜单（对照） */
+.old .menu{width:196px}
+.old .mi{padding:6px 10px;gap:0}
+.old .mi .ic{display:none}
+.old .oldlab{padding-left:0}
+
+/* 节点卡示意（让示例看起来像真画布） */
+.canvas{background:var(--bg-base);border:1px solid var(--border-1);border-radius:12px;padding:26px 22px;min-height:220px;position:relative}
+.node{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:9px 14px;border:1px solid var(--border-2);background:#fff;font-size:12.5px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.node.sel{border-color:var(--brand);box-shadow:0 0 0 2px rgba(59,111,224,.18)}
+.node .tag{font-size:10.5px;color:var(--label-2);border:1px solid var(--border-1);border-radius:999px;padding:1px 7px}
+</style>
+</head>
+<body>
+
+<h1>右键菜单优化草图</h1>
+<div class="sub">dsh-ym-mindmap · 当前 15 项平铺（含分隔符）→ 目标：<b>按意图分组、图标成列、次要项收进子菜单、危险项单独标识</b></div>
+
+<div class="note">
+  现状（截图）：一个 15 项长列表，所有项视觉权重相同（emoji 当图标、文字左右长短不一），主操作、绑定操作、子图、折叠、主题色混在一起；
+  主题色还“原地替换整个菜单”成色板，离开后菜单内容变了，用户会以为点错。<br>
+</div>
+
+<!-- ================= 1. 现状 vs 优化 ================= -->
+<div class="sec">1 · 对比：现状（左）→ 优化后（右）<small>点任意项只是示意，无行为</small></div>
+<div class="row">
+  <div class="col old">
+    <h3>现状（15 项平铺）</h3>
+    <div class="menu" role="menu" aria-label="当前菜单">
+      <button class="mi"><span class="lb">📄 打开（预览 / 编辑）</span></button>
+      <button class="mi"><span class="lb">＋ 子节点</span></button>
+      <button class="mi"><span class="lb">＋ 同级</span></button>
+      <button class="mi"><span class="lb">✎ 改名</span></button>
+      <button class="mi"><span class="lb">🗑 删除</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="lb">🔗 解绑文档</span></button>
+      <button class="mi"><span class="lb">📄 挂文件…</span></button>
+      <button class="mi"><span class="lb">👤 绑会话…</span></button>
+      <button class="mi"><span class="lb">🧭 新建子导图</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="lb">− 折叠</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="lb">🎨 节点主题色 ▸</span></button>
+      <button class="mi"><span class="lb">🚫 清除主题色</span></button>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:230px;font-size:11.5px">
+      问题：主/次不分；emoji 大小不一导致文字左边缘不齐；“解绑文档”混在创建类里；主题色会整屏替换菜单。
+    </div>
+  </div>
+
+  <div class="col">
+    <h3>优化后（分组 + 图标列 + 仅保留高频）</h3>
+    <div class="menu" role="menu" aria-label="优化后菜单">
+      <div class="ctx-now"><span class="dot"></span><span class="nm">dsh-ym-mindmap 思维导图</span></div>
+      <button class="mi"><span class="ic">👁</span><span class="lb">打开</span><span class="kb">↵</span></button>
+      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi"><span class="ic">↥</span><span class="lb">父节点</span><span class="kb">Ctrl+↵</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">👤</span><span class="lb">绑会话…</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">🧭</span><span class="lb">新建子导图</span></button>
+      <div class="sep"></div>
+      <div class="mh">节点</div>
+      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除节点</span><span class="kb">Del</span></button>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:240px;font-size:11.5px">
+      分组：<b>打开/改名</b> → <b>增节点</b> → <b>绑定</b> → <b>节点</b> → <b>删除</b>；删除单独放底部并标红。
+    </div>
+  </div>
+
+  <!-- 主题色子菜单 -->
+  <div class="col">
+    <h3>子菜单：节点主题色（不再顶替主菜单）</h3>
+    <div style="display:flex;align-items:flex-start">
+      <div class="submenu">
+        <div class="smh">选一个节点主题色</div>
+        <div class="swatches">
+          <i style="background:#e64553"></i><i style="background:#fe640b"></i><i style="background:#df8e1d"></i><i style="background:#40a02b"></i><i style="background:#209fb5"></i>
+          <i style="background:#1e66f5"></i><i style="background:#8839ef"></i><i style="background:#ea76cb"></i><i style="background:#dd7878"></i><i style="background:#7287fd"></i>
+        </div>
+        <div class="sep"></div>
+        <button class="mi"><span class="ic">🚫</span><span class="lb">清除主题色</span></button>
+      </div>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:240px;font-size:11.5px">
+      悬停「节点主题色 ▸」才在右侧展开；主菜单保持不动。已有颜色时才出现「清除主题色」。
+    </div>
+  </div>
+</div>
+
+<!-- ================= 2. 各类节点的差异项 ================= -->
+<div class="sec">2 · 不同节点的菜单（文件 / 会话 / 子导图会多出“打开 + 解绑”）</div>
+<div class="row">
+  <div class="col">
+    <h3>普通节点（default）</h3>
+    <div class="menu" style="width:210px">
+      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi"><span class="ic">↥</span><span class="lb">父节点</span><span class="kb">Ctrl+↵</span></button>
+      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">👤</span><span class="lb">绑会话…</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">🧭</span><span class="lb">新建子导图</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除</span></button>
+    </div>
+  </div>
+
+  <div class="col">
+    <h3>文档节点（多：打开 + 解绑文档）</h3>
+    <div class="menu" style="width:210px">
+      <button class="mi"><span class="ic">👁</span><span class="lb">打开（预览 / 编辑）</span><span class="kb">↵</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">📄</span><span class="lb">挂文件…</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">👤</span><span class="lb">绑会话…</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">🧭</span><span class="lb">新建子导图</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑文档</span></button>
+      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除</span></button>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:220px;font-size:11.5px">
+      解绑类不再混在“挂文件/绑会话/新建子导图”中间，而是单独收成一栏并标红（它是破坏绑定、不是创建）。
+    </div>
+  </div>
+
+  <div class="col">
+    <h3>会话节点 / 子导图节点</h3>
+    <div class="menu" style="width:210px">
+      <button class="mi"><span class="ic">↪</span><span class="lb">打开会话</span></button>
+      <div class="sep"></div>
+      <button class="mi"><span class="ic">＋</span><span class="lb">子节点</span><span class="kb">Tab</span></button>
+      <button class="mi"><span class="ic">＋</span><span class="lb">同级节点</span><span class="kb">Enter</span></button>
+      <button class="mi"><span class="ic">✎</span><span class="lb">改名</span><span class="kb">F2</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🔗</span><span class="lb">解绑会话</span></button>
+      <button class="mi"><span class="ic">🎨</span><span class="lb">节点主题色</span><span class="arrow">▸</span></button>
+      <button class="mi"><span class="ic">−</span><span class="lb">折叠</span></button>
+      <div class="sep"></div>
+      <button class="mi danger"><span class="ic">🗑</span><span class="lb">删除</span></button>
+    </div>
+    <div class="note" style="margin:4px 0 0;max-width:220px;font-size:11.5px">
+      子导图节点同理：顶部「前往该思维导图」，绑定区出现「解绑子导图」。
+    </div>
+  </div>
+</div>
+
+<!-- ================= 3. 规则与尺寸 ================= -->
+<div class="sec">3 · 排版规格（实现时照这个来）</div>
+<table style="border-collapse:collapse;font-size:12.5px;max-width:900px;width:100%">
+  <tr style="text-align:left;color:var(--label-2)"><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">项</th><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">规格</th></tr>
+  <tr><td style="padding:6px 8px"><b>宽度</b></td><td style="padding:6px 8px">固定 210–232px；不随文字长短变化（图标列对齐后文字起点一致）</td></tr>
+  <tr><td style="padding:6px 8px"><b>行高</b></td><td style="padding:6px 8px">padding 7px 9px，字号 12.5px，圆角 6px；hover 用 <code>--dsw-alias-bg-layer-2</code></td></tr>
+  <tr><td style="padding:6px 8px"><b>图标列</b></td><td style="padding:6px 8px">固定 18px 宽，emoji 换成统一的线性小图标（或保留 emoji 但统一字号与居中）</td></tr>
+  <tr><td style="padding:6px 8px"><b>快捷键</b></td><td style="padding:6px 8px">右侧 <code>--dsw-alias-label-tertiary</code>、11px 等宽：Tab / Enter / F2 / Del / Ctrl+↵</td></tr>
+  <tr><td style="padding:6px 8px"><b>分组</b></td><td style="padding:6px 8px">4 组：① 打开/改名 ② 增节点 ③ 绑定 ④ 节点设置（主题色/折叠）⑤ 删除（单独、红色）</td></tr>
+  <tr><td style="padding:6px 8px"><b>子菜单</b></td><td style="padding:6px 8px">主题色 / 挂文件 / 绑会话 → 右侧子菜单（▸），主菜单不替换内容</td></tr>
+  <tr><td style="padding:6px 8px"><b>危险项</b></td><td style="padding:6px 8px">删除、解绑类：<code>--dsw-alias-error</code> 文字色 + 淡红 hover <code>#fdecec</code></td></tr>
+  <tr><td style="padding:6px 8px"><b>定位</b></td><td style="padding:6px 8px">沿用现有 fixed 定位 + 视口夹取（<code>Math.min(x, innerWidth-232)</code>），子菜单向左翻转当贴右边缘</td></tr>
+  <tr><td style="padding:6px 8px"><b>顶部</b></td><td style="padding:6px 8px">可选：一行当前节点名 + 颜色点（让用户确认“在改哪个节点”）</td></tr>
+</table>
+
+<!-- ================= 4. 要动哪里 ================= -->
+<div class="sec">4 · 要改的话动哪些地方</div>
+<table style="border-collapse:collapse;font-size:12.5px;max-width:900px;width:100%">
+  <tr style="text-align:left;color:var(--label-2)"><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">位置</th><th style="padding:6px 8px;border-bottom:1px solid var(--border-1)">改什么</th></tr>
+  <tr><td style="padding:6px 8px"><code>src/client/components/MindMapView.jsx</code></td><td style="padding:6px 8px"><code>ContextMenuView</code> 重写 items 结构（分组 + icon + label + kbd + submenu）；主题色从「原地替换」改为 hover 子菜单（或点击展开浮层）</td></tr>
+  <tr><td style="padding:6px 8px"><code>src/client/styles/preview-port.css</code></td><td style="padding:6px 8px"><code>.ctxmenu</code> 宽度固定、<code>.mi</code> 三列（icon/label/kbd）、<code>.mi.danger</code>、<code>.ctxsubmenu</code>、移除旧的 <code>button</code> 平铺样式</td></tr>
+  <tr><td style="padding:6px 8px"><code>onMenuAction</code></td><td style="padding:6px 8px">动作名不变（<code>addChild/addSibling/rename/remove/toggleFold/bindDoc/bindSess/createMap/unbind*/open*/goMap/setColor/clearColor</code>），无需改 Host</td></tr>
+  <tr><td style="padding:6px 8px">测试</td><td style="padding:6px 8px"><code>tests/ui-acceptance.test.cjs</code> / <code>wiring.test.cjs</code> 若断言了旧菜单结构，需要同步</td></tr>
+</table>
+
+<div class="note" style="margin-top:16px">
+  <b>取舍可议：</b>① 顶部「当前节点名」要不要？② 快捷键提示要不要显示（画布已支持 Tab/Enter/F2/Del/Ctrl+Enter）？③ 主题色用 hover 展开还是点击展开？④ 子菜单先只做「主题色」，挂文件/绑会话仍然点击打开面板（不叫 ▸）？
+</div>
+
+<div class="note" style="margin-top:4px;color:var(--label-3)">图例：👁打开 · ✎改名 · ＋新增 · 🎨主题色 · −折叠/＋展开 · 🗑删除 · ▸表示有子菜单 ｜ 这是草图，不含真实行为，也不改现有代码。</div>
+
+</body>
+</html>

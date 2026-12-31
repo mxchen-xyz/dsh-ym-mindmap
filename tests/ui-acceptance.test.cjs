@@ -21,6 +21,7 @@ function fakeReq(method, url, body) {
   return req
 }
 
+;const BASE = process.env.PLUGIN_BASE || '/dsh-ym-mindmap'
 ;(async () => {
   const root = path.join(__dirname, '..')
   const view = fs.readFileSync(path.join(root, 'src', 'client', 'components', 'MindMapView.jsx'), 'utf8')
@@ -55,6 +56,10 @@ function fakeReq(method, url, body) {
   assert.ok(view.includes('ContextMenuView'), 'D-05 菜单组件仍在')
   assert.ok(view.includes("addEventListener('mousedown'") || view.includes('addEventListener("mousedown"'), 'D-05 菜单要点外可关')
   assert.ok(view.includes("e.key === 'Escape'"), 'D-05 菜单 Esc 可关')
+  // D-07 重排菜单后回归：已绑定节点（doc/sess/map）必须有可见的「解绑」入口（曾漏渲染 unbindRow）
+  assert.ok(view.includes('unbindRows.map'), 'D-07 已绑定节点的解绑行必须被渲染（不能只定义 unused）')
+  assert.ok(view.includes('更换文档…'), 'D-07 在线/非 md 文档节点要有「更换文档…」入口')
+  assert.ok(view.includes("docIsUrl"), 'D-07 在线 URL 文档节点判断仍在')
 
   // ── D-06 子导图落盘：/save 带 mapId 写 .dsh/mindmaps/<mapId>.md ──
   const { createHandler } = await import(pathToFileURL(path.join(root, 'src', 'host', 'routes.js')).href)
@@ -65,11 +70,11 @@ function fakeReq(method, url, body) {
   const call = async (m, u, b) => { const res = fakeRes(); await handle(fakeReq(m, u, b), res); return res }
 
   // 先建主图
-  await call('POST', '/dsh-ym-mindmap/new', { workspaceId: 'w1' })
+  await call('POST', `${BASE}/new`, { workspaceId: 'w1' })
   const mainBefore = fs.readFileSync(path.join(wsRoot, '.dsh', 'mindmap.md'), 'utf8')
 
   // 子图保存
-  let r = await call('POST', '/dsh-ym-mindmap/save', { workspaceId: 'w1', mapId: 'retr', tree: { id: 'root', text: '检索详图', note: '', markers: [], children: [{ id: 'c1', text: '召回', note: '', markers: [], children: [] }] } })
+  let r = await call('POST', `${BASE}/save`, { workspaceId: 'w1', mapId: 'retr', tree: { id: 'root', text: '检索详图', note: '', markers: [], children: [{ id: 'c1', text: '召回', note: '', markers: [], children: [] }] } })
   let j = JSON.parse(r.body)
   assert.equal(j.ok, true)
   assert.equal(j.mapId, 'retr')
@@ -79,11 +84,11 @@ function fakeReq(method, url, body) {
   assert.equal(fs.readFileSync(path.join(wsRoot, '.dsh', 'mindmap.md'), 'utf8'), mainBefore, 'D-06 子图保存不能动主图')
 
   // 无 mapId → 仍是主图
-  r = await call('POST', '/dsh-ym-mindmap/save', { workspaceId: 'w1', markdown: '# 根\n## 子节点\n' })
+  r = await call('POST', `${BASE}/save`, { workspaceId: 'w1', markdown: '# 根\n## 子节点\n' })
   assert.equal(JSON.parse(r.body).ok, true)
   assert.ok(fs.readFileSync(path.join(wsRoot, '.dsh', 'mindmap.md'), 'utf8').includes('## 子节点'))
   // 非法 mapId（越界）→ 400
-  r = await call('POST', '/dsh-ym-mindmap/save', { workspaceId: 'w1', mapId: '../evil', markdown: '# x' })
+  r = await call('POST', `${BASE}/save`, { workspaceId: 'w1', mapId: '../evil', markdown: '# x' })
   assert.equal(JSON.parse(r.body).ok, false)
 
   // client 侧：saveMap 带 mapId、scheduleSave 不再 pathStack.length 早退

@@ -3,7 +3,7 @@
  */
 import { readFile, writeFile, readdir, stat, mkdir, access, unlink } from 'node:fs/promises'
 import { join, relative, dirname, basename } from 'node:path'
-import { confine, isDocPath } from './confine.js'
+import { confine, isDocPath, isEditableText } from './confine.js'
 import { MAX_SAVE_BYTES, PREVIEW_LINES, DOC_EXT } from '../shared/constants.js'
 import { newBlankOffice } from './officePreview.js'
 
@@ -20,7 +20,7 @@ export function makeThumb(text, path) {
 /** 读本地 md 全文（弹窗要全文）。path 相对 workspace.path。 */
 export async function readDocRaw(workspace, path) {
   const target = confine(workspace.path, path)
-  if (!isDocPath(target)) throw new Error('only .md / .markdown allowed')
+  if (!isEditableText(target)) throw new Error('only .md / .markdown / .drawio allowed')
   const text = await readFile(target, 'utf8')
   const info = await stat(target)
   return { path: relative(workspace.path, target), text, mtimeMs: info.mtimeMs, size: info.size }
@@ -29,7 +29,7 @@ export async function readDocRaw(workspace, path) {
 /** 写本地 md 全文（弹窗保存）。 */
 export async function saveDocRaw(workspace, path, content) {
   const target = confine(workspace.path, path)
-  if (!isDocPath(target)) throw new Error('only .md / .markdown allowed')
+  if (!isEditableText(target)) throw new Error('only .md / .markdown / .drawio allowed')
   const text = String(content ?? '')
   if (Buffer.byteLength(text, 'utf8') > MAX_SAVE_BYTES) throw new Error('content exceeds MAX_SAVE_BYTES')
   await writeFile(target, text, 'utf8')
@@ -47,7 +47,7 @@ export async function docThumb(workspace, path) {
 }
 
 const SKIP_DIRS = new Set(['node_modules', '.git', '.dsh', '.workflow-lite', 'dist', 'lib'])
-const isListableFile = (name) => DOC_EXT.test(name) || /\.xmind$/i.test(name) || /\.(png|jpe?g|gif|webp|bmp|svg|xlsx|xls|csv|pdf|docx|txt)$/i.test(name)
+const isListableFile = (name) => DOC_EXT.test(name) || /\.xmind$/i.test(name) || /\.(png|jpe?g|gif|webp|bmp|svg|xlsx|xls|csv|pdf|docx|txt|drawio)$/i.test(name)
 
 /**
  * 列工作区文件（一维 entries，兼容旧调用）。
@@ -97,10 +97,10 @@ export async function listTree(workspace, dir = '') {
 }
 
 /** 新建文件允许的后缀（白名单）。 */
-const NEW_DOC_EXT = /\.(md|markdown|docx|xlsx|txt)$/i
+const NEW_DOC_EXT = /\.(md|markdown|docx|xlsx|txt|drawio)$/i
 /** 类型 → 后缀（前端「新建文件」选中的类型）。 */
-const KIND_EXT = { md: '.md', word: '.docx', excel: '.xlsx', text: '.txt' }
-const KIND_LABEL = { md: 'Markdown', word: 'Word', excel: 'Excel', text: '文本' }
+const KIND_EXT = { md: '.md', word: '.docx', excel: '.xlsx', text: '.txt', drawio: '.drawio' }
+const KIND_LABEL = { md: 'Markdown', word: 'Word', excel: 'Excel', text: '文本', drawio: 'Drawio' }
 /** 后缀 → 类型。 */
 function kindOfExt(rel) {
   const e = String(rel).toLowerCase().split('.').pop()
@@ -108,6 +108,7 @@ function kindOfExt(rel) {
   if (e === 'docx') return 'word'
   if (e === 'xlsx') return 'excel'
   if (e === 'txt') return 'text'
+  if (e === 'drawio') return 'drawio'
   return ''
 }
 
@@ -130,7 +131,7 @@ function normNewPath(workspace, raw, kind) {
     } else p += want
   } else {
     // 不给 kind（旧调用）：按后缀判断；没后缀默认 .md
-    if (hasExt && !NEW_DOC_EXT.test(p)) throw new Error('只允许 .md / .docx / .xlsx / .txt 文件')
+    if (hasExt && !NEW_DOC_EXT.test(p)) throw new Error('只允许 .md / .docx / .xlsx / .txt / .drawio 文件')
     if (!hasExt) p += '.md'
   }
   const abs = confine(workspace.path, p)
@@ -163,7 +164,7 @@ export async function newDoc(workspace, path, content, kind) {
     return { path: rel, created: true }
   }
   const text = content === undefined || content === null
-    ? (k === 'text' ? '\n' : `# ${basename(rel).replace(DOC_EXT, '')}\n`)
+    ? (k === 'text' ? '\n' : k === 'drawio' ? blankDrawioXml(basename(rel)) : `# ${basename(rel).replace(DOC_EXT, '')}\n`)
     : String(content)
   if (Buffer.byteLength(text, 'utf8') > MAX_SAVE_BYTES) throw new Error('content exceeds MAX_SAVE_BYTES')
   await mkdir(dirname(abs), { recursive: true })
@@ -174,6 +175,13 @@ export async function newDoc(workspace, path, content, kind) {
     throw e
   }
   return { path: rel, created: true }
+}
+
+/** 最小可用的空白 .drawio（一个空白页，根节点 0/1）—— 供「新建 Drawio」用。 */
+export function blankDrawioXml(name = 'diagram') {
+  const title = String(name || 'diagram').replace(/\.drawio$/i, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  // draw.io 的 mxfile 由 <diagram> 组成；这里写未压缩的 mxGraphModel，任何 draw.io 版本 / 解析器都能读。
+  return '<mxfile host="dsh-ym-mindmap"><diagram id="page-1" name="' + title + '"><mxGraphModel dx="860" dy="560" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>\n'
 }
 
 /**

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-ym-mindmap · 草图：drawio 节点（挂载 / 新建 / 右侧打开·编辑）</title>
+<style>
+:root{
+  --bg-base:#ffffff; --bg-1:#f7f8fa; --bg-2:#eef0f4; --overlay:#ffffff;
+  --border-1:#e6e8ee; --border-2:#d4d8e2; --brand:#3b6fe0;
+  --label-1:#1b1f27; --label-2:#6b7280;
+  --error:#e5484d; --ok:#22a06b; --warn:#d99a1f;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;background:var(--bg-1);color:var(--label-1);font-size:14px;padding:24px 28px 60px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--label-2);font-size:12.5px;margin-bottom:22px}
+.sec{margin:26px 0 8px;font-size:15px;font-weight:700}
+.sec small{font-weight:400;color:var(--label-2);font-size:12px;margin-left:6px}
+.note{font-size:12.5px;color:var(--label-2);margin:6px 0 12px;line-height:1.7;max-width:860px}
+.note b{color:var(--label-1)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+
+/* ---- 节点卡片 ---- */
+.card{width:300px;flex:none;border:1.5px solid #c9d6f5;border-radius:10px;background:#fff;padding:10px 12px;box-shadow:0 2px 8px rgba(60,90,160,.10);font-size:12px}
+.card .hdr{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
+.card .body{color:var(--label-2);font-size:11.5px;margin:4px 0 6px;line-height:1.5}
+.card .tagrow{display:flex;gap:6px}
+.badge{font-size:10.5px;padding:1px 6px;border-radius:999px;border:1px solid var(--border-2);color:var(--label-2)}
+.badge.local{background:var(--bg-2)}
+.badge.draw{background:#eef1ff;border-color:#c3cbf7;color:#4453d6}
+/* 卡片内 mini 预览 */
+.mini{border:1px solid var(--border-1);border-radius:6px;background:#fbfdff;padding:5px 6px;margin:4px 0 6px}
+.mini svg{display:block;width:100%;height:56px}
+
+/* ---- 面板 ---- */
+.panel{width:400px;flex:none;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:4px;font-size:12.5px}
+.phdr{padding:6px 10px 4px;font-size:11.5px;font-weight:600;color:var(--label-2)}
+.ptabs{display:flex;gap:2px;padding:0 4px 4px}
+.ptab{border:none;background:transparent;color:var(--label-2);padding:5px 10px;border-radius:6px;font:inherit}
+.ptab.on{background:var(--bg-2);color:var(--label-1);font-weight:600}
+.zone{padding:0 2px}
+.pinput{width:100%;margin:0 0 4px;padding:6px 10px;border-radius:6px;border:1px solid var(--border-1);background:var(--bg-base);color:var(--label-1);font:inherit;outline:none}
+.ptoolbar{display:flex;gap:4px;padding:0 2px 4px}
+.ptbtn{border:1px solid var(--border-2);background:var(--bg-base);color:var(--label-1);padding:4px 8px;border-radius:6px;font:inherit;font-size:12px}
+.ptbtn.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.ptree{border:1px solid var(--border-1);border-radius:6px;background:var(--bg-base);max-height:190px;overflow:auto;padding:2px;margin-bottom:4px}
+.ptrow{display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:5px;white-space:nowrap;font-size:12px}
+.ptrow.sel{background:var(--bg-2);font-weight:600}
+.ptw{width:14px;text-align:center;color:var(--label-2);font-size:10px;flex:none}
+.pico{width:16px;text-align:center;flex:none}
+.pcnt{margin-left:auto;color:var(--label-2);font-size:11px}
+.pfoot{display:flex;justify-content:flex-end;gap:4px;padding:4px}
+.pbtn{border:none;background:transparent;color:var(--label-1);padding:5px 10px;border-radius:6px;font:inherit;font-size:12.5px}
+.pbtn.primary{background:var(--brand);color:#fff}
+.pbtn.disabled{opacity:.4}
+
+/* ---- 类型选择 popover ---- */
+.typemenu{border:1px solid var(--border-2);border-radius:8px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px;width:300px;font-size:12.5px}
+.tm-h{font-size:11px;color:var(--label-2);padding:4px 8px 2px}
+.tm-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:default}
+.tm-row:hover{background:var(--bg-2)}
+.tm-row .ico{width:20px;text-align:center}
+.tm-row .t{flex:1}
+.tm-row .d{font-size:11px;color:var(--label-2)}
+.tm-row .ext{font-size:10.5px;color:var(--label-2);font-family:Consolas,monospace}
+
+/* ---- 右键菜单（简化） ---- */
+.menu{width:276px;flex:none;background:var(--overlay);border:1px solid var(--border-2);border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:12.5px}
+.menu .mh{font-size:10.5px;color:var(--label-2);opacity:.72;letter-spacing:.04em;padding:5px 9px 2px}
+.mmenu-row{display:flex;gap:2px;padding:2px 2px 4px;flex-wrap:wrap}
+.mtile{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:3px;border:none;background:transparent;border-radius:6px;padding:5px 4px;color:var(--label-1);font:inherit;cursor:pointer;white-space:nowrap}
+.mtile .ti{font-size:12px;color:var(--label-2)}
+.mtile .tl{font-size:11px}
+.mtile.on{background:var(--bg-2)}
+.mtile.new{color:var(--brand)}
+.mtile.new .ti{color:var(--brand)}
+.mi{display:flex;align-items:center;gap:9px;width:100%;border:none;background:transparent;text-align:left;padding:7px 9px;border-radius:6px;color:var(--label-1);font:inherit}
+.mi .ic{width:18px;text-align:center;font-size:13.5px;color:var(--label-2)}
+.mi .lb{flex:1}
+.mi .kb{font-size:11px;color:var(--label-2);opacity:.75}
+.mi.accent{color:var(--brand)} .mi.accent .ic{color:var(--brand)}
+.mi.danger{color:var(--error)} .mi.danger .ic{color:var(--error)}
+.sep{height:1px;background:var(--border-1);margin:4px 6px}
+
+/* ---- 右侧栏编辑（drawio embed 草图） ---- */
+.rside{width:760px;flex:none;border:1px solid var(--border-2);border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.10)}
+.rs-hdr{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border-1);font-size:12.5px}
+.rs-hdr .fname{font-weight:700}
+.rs-hdr .sp{flex:1}
+.rs-hdr button{border:1px solid var(--border-2);border-radius:6px;padding:3px 9px;font-size:12px;background:#fff;color:var(--label-1)}
+.rs-hdr button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.rs-body{height:330px;background:#fbfcfe;position:relative}
+.rs-body .grid{position:absolute;inset:0;background-image:linear-gradient(#eef2f8 1px, transparent 1px),linear-gradient(90deg,#eef2f8 1px,transparent 1px);background-size:20px 20px}
+.rs-body .tip{position:absolute;left:12px;bottom:8px;font-size:11.5px;color:var(--label-2)}
+.rs-foot{display:flex;gap:10px;align-items:center;padding:6px 12px;border-top:1px solid var(--border-1);font-size:11.5px;color:var(--label-2)}
+.rs-foot .ok{color:var(--ok)}
+
+/* ---- 小流程 ---- */
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;margin:8px 0}
+.step{border:1px solid var(--border-2);background:#fff;border-radius:8px;padding:6px 10px}
+.step.act{border-color:var(--brand);color:var(--brand);font-weight:600}
+.arrow{color:var(--label-2)}
+table{border-collapse:collapse;font-size:12.5px;background:#fff;border:1px solid var(--border-1);border-radius:8px;overflow:hidden}
+th,td{padding:6px 10px;border-bottom:1px solid var(--border-1);text-align:left;vertical-align:top}
+th{background:var(--bg-2);font-weight:600}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;background:var(--bg-2);padding:1px 5px;border-radius:4px}
+.dec{border:1px dashed #b9c6dd;border-radius:8px;padding:10px 12px;margin-top:14px;background:#fbfdff;font-size:12.5px;max-width:1180px;line-height:1.8}
+.opt{display:block;margin:2px 0}
+.opt b{color:var(--label-1)}
+.warnbox{border-left:3px solid var(--warn);background:#fffaf0;color:#6b5a2a;padding:6px 10px;border-radius:0 6px 6px 0;font-size:12px;margin:6px 0;max-width:860px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<h1>草图 · drawio 节点：挂载 .drawio 文件 / 新建 drawio / 点击在右侧打开与编辑</h1>
+<div class="sub">静态 HTML 草图，不是真界面。对应 <code>filekinds.js</code> · <code>docs.js</code> · <code>MindMapView.jsx</code> · 已装的 <code>dsh-drawio-chat</code> / <code>dsh-better-sidebar</code>。</div>
+
+<div class="note">
+  <b>先说结论</b>：drawio 文件的本质是 XML 文本，<b>能</b>被浏览器打开，但直接打开只会看到 XML 源码，或者触发下载。
+  <b>要看到图形，必须交给 draw.io 的渲染/编辑引擎</b>，有 3 条路：
+  <br>① <b>viewer-static</b>（<code>viewer.diagrams.net/js/viewer-static.min.js</code>，只读，<code>data-mxgraph</code> 配置）→ <code>dsh-drawio-chat</code> 已在右侧 tab 用它，<b>只读</b>；
+  <br>② <b>app.diagrams.net 编辑器</b>（<code>https://app.diagrams.net/?... embed=1</code> 或 <code>#R&lt;压缩 xml&gt;</code>）→ 浏览器打开 = <b>完整的 draw.io 编辑界面</b>；
+  <br>③ 本地 <code>drawio</code> 桌面端（有则 <code>file://</code> / 系统关联）。
+</div>
+
+<!-- ========== 1. 节点卡片长什么样 ========== -->
+<div class="sec">1 · 节点卡片：drawio 文件节点 = 文档节点 + <code>fileKindOf→'drawio'</code><small>不新增第 4 种引用，数据还是 <code>%%doc:file:diagrams/xx.drawio%%</code></small></div>
+<div class="note">
+  沿用「文档节点」那套 <code>docRef</code>：<code>kind:'local'</code> + <code>path</code> 相对工作区，互斥关系不变。
+  <br>卡片：<b>🧭 图标</b> + 文件名（或上一轮支持的 <code>docRef.title</code> 自定义标题）+ <b>缩略预览</b>（<code>docRef.preview</code>，缺省「Drawio · 点击编辑」）+ <b>徽标 <code>DRAWIO · 本地</code></b>。
+</div>
+<div class="row">
+  <div class="card">
+    <div class="hdr"><span>🧭</span><span>架构图.drawio</span></div>
+    <div class="mini">
+      <svg viewBox="0 0 260 56" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="18" width="62" height="20" rx="4" fill="#e8f0ff" stroke="#3b6fe0"/>
+        <text x="35" y="32" font-size="9" text-anchor="middle" fill="#23408f">Login</text>
+        <path d="M66 28 H96" stroke="#9fb6e8" stroke-width="1.4" fill="none"/>
+        <rect x="96" y="18" width="62" height="20" rx="4" fill="#e8f0ff" stroke="#3b6fe0"/>
+        <text x="127" y="32" font-size="9" text-anchor="middle" fill="#23408f">API</text>
+        <path d="M158 28 H188" stroke="#9fb6e8" stroke-width="1.4" fill="none"/>
+        <rect x="188" y="18" width="68" height="20" rx="4" fill="#e8f0ff" stroke="#3b6fe0"/>
+        <text x="222" y="32" font-size="9" text-anchor="middle" fill="#23408f">Database</text>
+      </svg>
+    </div>
+    <div class="body">Login → API → Database</div>
+    <div class="tagrow"><span class="badge draw">DRAWIO · 本地</span></div>
+  </div>
+  <div class="card">
+    <div class="hdr"><span>🧭</span><span>登录流程.drawio</span></div>
+    <div class="body">Drawio · 点击编辑</div>
+    <div class="tagrow"><span class="badge draw">DRAWIO · 本地</span></div>
+    <div style="font-size:11px;color:var(--label-2);margin-top:8px">← 没有自定义预览时的默认文案</div>
+  </div>
+  <div class="card" style="border-style:dashed;opacity:.92">
+    <div class="hdr"><span>🧭</span><span>架构图.drawio</span></div>
+    <div class="body">右键 → 更换文档 / 解绑文档</div>
+    <div class="tagrow"><span class="badge draw">DRAWIO · 本地</span></div>
+    <div style="font-size:11px;color:var(--label-2);margin-top:8px">← 上一轮做的「更换 / 解绑」直接复用</div>
+  </div>
+</div>
+
+<!-- ========== 2. 挂已有 drawio 文件 ========== -->
+<div class="sec">2 · 挂载已有的 <code>.drawio</code> 文件<small>挂文件面板 → 本地文件 tab → 文件树里多一种 .drawio</small></div>
+<div class="note">
+  服务端 <code>listTree</code> 的白名单加 <code>.drawio</code>（现在 <code>isListableFile</code> 只认 png/xlsx/pdf/docx/txt…，所以面板列表里根本看不到 drawio 文件）。
+  选中后走原来的 <code>POST /doc-summary {path}</code> → AI/本地兜底读标题+预览 → 「保存并挂到节点」。<code>mindmap_doc_bind</code> 传 <code>path:'diagrams/架构图.drawio'</code> 即可（不用改工具）。
+</div>
+<div class="row">
+  <div class="panel">
+    <div class="phdr">挂文件</div>
+    <div class="ptabs"><span class="ptab on">本地文件</span><span class="ptab">在线 URL</span></div>
+    <div class="zone">
+      <input class="pinput" placeholder="搜索当前工作区的文件…">
+      <div class="ptoolbar">
+        <button class="ptbtn">＋ 新建文件 ▾</button>
+        <button class="ptbtn">＋ 新建文件夹</button>
+      </div>
+      <div class="ptree">
+        <div class="ptrow"><span class="ptw">▾</span><span class="pico">📁</span><span>diagrams</span><span class="pcnt">3</span></div>
+        <div class="ptrow sel" style="padding-left:24px"><span class="ptw"></span><span class="pico">🧭</span><span>架构图.drawio</span></div>
+        <div class="ptrow" style="padding-left:24px"><span class="ptw"></span><span class="pico">🧭</span><span>登录流程.drawio</span></div>
+        <div class="ptrow" style="padding-left:24px"><span class="ptw"></span><span class="pico">🧭</span><span>部署图.drawio</span></div>
+        <div class="ptrow"><span class="ptw">▾</span><span class="pico">📁</span><span>docs</span><span class="pcnt">10</span></div>
+      </div>
+    </div>
+    <div class="pfoot">
+      <button class="pbtn">取消</button>
+      <button class="pbtn primary">保存并挂到节点</button>
+    </div>
+  </div>
+  <div class="note" style="max-width:420px">
+    <b>后台改动</b>：<code>isListableFile</code> 正则加 <code>drawio</code>。<br>
+    <b>节点结果</b>：<code>%%doc:file:diagrams/架构图.drawio%%</code>。
+  </div>
+</div>
+
+<!-- ========== 3. 新建 drawio ========== -->
+<div class="sec">3 · 新建 drawio<small>「挂文件 → ＋新建文件」加一种类型；右键挂载组也能快捷新建</small></div>
+<div class="note">
+  <code>docs.js</code>：<code>KIND_EXT.drawio='.drawio'</code>、<code>NEW_DOC_EXT</code> 放行、<code>kindOfExt</code> 认得 <code>drawio</code>；
+  <code>newDoc</code> 里 <code>k==='drawio'</code> 不写 <code># 标题</code>，改写一份<b>最小合法 .drawio</b>：
+  <code>&lt;mxfile&gt;&lt;diagram&gt;&lt;mxGraphModel&gt;&lt;root&gt;&lt;mxCell id="0"/&gt;&lt;mxCell id="1" parent="0"/&gt;&lt;/root&gt;&lt;/mxGraphModel&gt;&lt;/diagram&gt;&lt;/mxfile&gt;</code>（空画布，能直接打开编辑）。
+</div>
+<div class="row">
+  <div class="panel">
+    <div class="phdr">挂文件</div>
+    <div class="ptabs"><span class="ptab on">本地文件</span><span class="ptab">在线 URL</span></div>
+    <div class="zone">
+      <input class="pinput" placeholder="搜索当前工作区的文件…">
+      <div class="ptoolbar">
+        <button class="ptbtn on">＋ 新建文件 ▾</button>
+        <button class="ptbtn">＋ 新建文件夹</button>
+      </div>
+      <div class="typemenu">
+        <div class="tm-h">新建哪种文件？</div>
+        <div class="tm-row"><span class="ico">📄</span><span class="t">Markdown 文档 <span class="d">· 默认，弹编辑页</span></span><span class="ext">.md</span></div>
+        <div class="tm-row"><span class="ico">📝</span><span class="t">Word 文档 <span class="d">· 建空文档</span></span><span class="ext">.docx</span></div>
+        <div class="tm-row"><span class="ico">📊</span><span class="t">Excel 表格 <span class="d">· 建空工作簿</span></span><span class="ext">.xlsx</span></div>
+        <div class="tm-row" style="background:#eef4ff"><span class="ico">🧭</span><span class="t">Draw.io 图表 <span class="d">· 建空图，右侧编辑</span></span><span class="ext">.drawio</span></div>
+        <div class="tm-row"><span class="ico">📃</span><span class="t">纯文本 txt <span class="d"></span></span><span class="ext">.txt</span></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--label-2);padding:6px 4px 2px">选完出现输入行：<code>diagrams/架构图</code>（后缀省略会自动补 <code>.drawio</code>）</div>
+    </div>
+    <div class="pfoot"><button class="pbtn primary">创建并挂上</button></div>
+  </div>
+  <div class="menu">
+    <div class="mh">挂载</div>
+    <div class="mmenu-row">
+      <button class="mtile"><span class="ti">📄</span><span class="tl">挂文件</span></button>
+      <button class="mtile"><span class="ti">👤</span><span class="tl">绑会话</span></button>
+      <button class="mtile"><span class="ti">🧭</span><span class="tl">子导图</span></button>
+    </div>
+    <div class="mmenu-row">
+      <button class="mtile new"><span class="ti">✦</span><span class="tl">新建 Drawio…</span></button>
+    </div>
+    <div style="font-size:11px;color:var(--label-2);padding:2px 8px 6px">← 右键普通节点：一键新建（默认路径 <code>diagrams/&lt;节点名&gt;.drawio</code>，可改）→ 挂到该节点 → 直接在右侧打开编辑器</div>
+  </div>
+</div>
+
+<!-- ========== 4. 打开 ========== -->
+<div class="sec">4 · 打开：点卡片之后的三种去向<small>「浏览器能打开 drawio 吗？」的答案</small></div>
+<table>
+  <tr><th>路径</th><th>怎么触达</th><th>效果</th></tr>
+  <tr><td><b>A · 应用内只读</b>（已装）</td><td>点卡片 → <code>sidebarRight.openResource('dsh-resource://file/session/&lt;sid&gt;/&lt;abs&gt;')</code>；<code>dsh-drawio-chat</code> 的 <code>dsh-drawio-chat/viewer</code> 占了 <code>*.drawio</code></td><td>右侧 tab 里 <b>viewer-static</b> 渲染成图（可缩放/看图层）+「导出 SVG/PNG」「Open in draw.io」</td></tr>
+  <tr><td><b>B · 应用内编辑</b>（新增）</td><td>点「编辑」→ 我们自己的 <b>embed 编辑器</b>（新组件 <code>DrawioEmbedEditor</code>，放右侧 tab 或浮窗）</td><td>右侧 <b>app.diagrams.net/?embed=1 + proto=json</b>：真 draw.io 画面（左侧图形库、拖拽连线）；改完 <b>自动写回</b>工作区 .drawio</td></tr>
+  <tr><td><b>C · 浏览器里打开</b>（免改）</td><td>右键「在浏览器打开 drawio」/ 只读 tab 上的「Open in draw.io」按钮</td><td>新标签页打开 <code>https://app.diagrams.net/...#R&lt;压缩 XML&gt;</code> → 完整 draw.io 网页编辑器（<b>但改的是网页内存里的副本，不回写工作区</b>，除非用 draw.io 自己的保存）</td></tr>
+</table>
+<div class="warnbox">
+  <b>「浏览器能打开 .drawio」的真相</b>：双击本地 .drawio → 浏览器只显示 XML 文本（或触发下载），因为浏览器不认识 mxfile 格式。
+  要看到图，要么用 draw.io 的 JS（viewer-static / editor），要么借助 <code>app.diagrams.net</code> 的在线编辑器；两者都要<b>联网</b>（或用本地 drawio 桌面端）。
+</div>
+
+<!-- ========== 5. 右侧编辑草图 ========== -->
+<div class="sec">5 · 右侧编辑草图（embed 模式）<small>点「编辑」后的右侧栏</small></div>
+<div class="rside">
+  <div class="rs-hdr">
+    <span>🧭</span><span class="fname">架构图.drawio</span>
+    <span class="badge draw">DRAWIO</span>
+    <span class="sp"></span>
+    <button class="on">编辑中</button>
+    <button>导出 ▾</button>
+    <button>✕</button>
+  </div>
+  <div class="rs-body">
+    <div class="grid"></div>
+    <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%">
+      <rect x="60" y="130" width="120" height="44" rx="6" fill="#fff" stroke="#3b6fe0" stroke-width="1.5"/>
+      <text x="120" y="157" font-size="13" text-anchor="middle" fill="#1b1f27">Login 页面</text>
+      <path d="M180 152 H260" stroke="#3b6fe0" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+      <rect x="260" y="130" width="120" height="44" rx="6" fill="#fff" stroke="#3b6fe0" stroke-width="1.5"/>
+      <text x="320" y="157" font-size="13" text-anchor="middle" fill="#1b1f27">Auth 服务</text>
+      <path d="M380 152 H460" stroke="#3b6fe0" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+      <rect x="460" y="130" width="140" height="44" rx="6" fill="#fff" stroke="#3b6fe0" stroke-width="1.5"/>
+      <text x="530" y="157" font-size="13" text-anchor="middle" fill="#1b1f27">用户数据库</text>
+      <defs><marker id="a" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#3b6fe0"/></marker></defs>
+    </svg>
+    <div class="tip">← 这是草图示意；真身是 <code>https://app.diagrams.net/?embed=1&amp;ui=min&amp;proto=json</code> 的 iframe（右侧停靠）</div>
+  </div>
+  <div class="rs-foot">
+    <span class="ok">● 已自动保存</span>
+    <span>diagrams/架构图.drawio</span>
+    <span style="margin-left:auto">POST /docraw/save → 写回工作区文件</span>
+  </div>
+</div>
+<div class="note" style="max-width:860px;margin-top:8px">
+  协议：父 → iframe <code>{action:'load', xml, autosave:1}</code>；iframe → 父 <code>{event:'autosave', xml}</code>（校验 <code>e.origin==='https://app.diagrams.net'</code>）→ 300ms 防抖 <code>POST /docraw/save</code>。
+  <br>断网 / 白屏 3s → 提示「无法加载 draw.io 编辑器」＋「用文本编辑 XML」「下载 .drawio」。
+</div>
+
+<!-- ========== 6. 现有能力（不重复造） ========== -->
+<div class="sec">6 · 已经装好的 —— 别重复造，只需接上<small>dsh-drawio-chat · dsh-better-sidebar</small></div>
+<div class="row">
+  <div class="panel" style="width:460px">
+    <div class="phdr">dsh-drawio-chat@0.4.0（已装、已启用）</div>
+    <div style="padding:2px 10px 10px;font-size:12.5px;line-height:1.8">
+      · AI 工具：<code>drawio_create</code> <code>drawio_read</code> <code>drawio_apply</code> <code>drawio_undo</code> <code>drawio_template</code> <code>drawio_reference</code><br>
+      · 右侧原生 tab：<code>dsh-drawio-chat/viewer</code>，claims <code>dsh-resource://file/**/*.drawio</code> + <code>*.drawio</code>，只读 viewer-static（+ 导出 SVG/PNG + Open in draw.io）<br>
+      · better-sidebar 文件 viewer：<code>dsh-drawio-chat:canvas</code>（exts <code>drawio</code>，priority 50）
+    </div>
+  </div>
+  <div class="panel" style="width:460px">
+    <div class="phdr">dsh-ym-mindmap 这一侧要做的（不重造轮子）</div>
+    <div style="padding:2px 10px 10px;font-size:12.5px;line-height:1.8">
+      · 文件类型：<code>filekindOf</code> 加 drawio；白名单/新建/读写放行；新建模板<br>
+      · 入口：挂文件面板 <code>.drawio</code> 可选；<code>＋ 新建文件</code> 加 Drawio；右键「新建 Drawio…」<br>
+      · 打开：点卡片 → <code>openResource</code>（复用 drawio-chat 的只读 viewer）；加「编辑」入口 → 我们自己的 embed 编辑器<br>
+      · 保存：<code>/docraw/save</code> 扩到 <code>.drawio</code>（<code>isDocPath</code> 放宽或新 <code>isEditableTextPath</code>）<br>
+      · 复用：<code>docRef.title/preview</code>（上一轮）、更换/解绑（上一轮）
+    </div>
+  </div>
+</div>
+
+<!-- ========== 7. 工作流 ========== -->
+<div class="sec">7 · 一次完整流程</div>
+<div class="flow">
+  <span class="step">右键节点 → 新建 Drawio…</span><span class="arrow">→</span>
+  <span class="step">输入 diagrams/架构图</span><span class="arrow">→</span>
+  <span class="step act">POST /docraw/new {kind:'drawio'}</span><span class="arrow">→</span>
+  <span class="step">绑定 docRef</span><span class="arrow">→</span>
+  <span class="step act">右侧打开 embed 编辑器</span><span class="arrow">→</span>
+  <span class="step">画图（自动保存）</span><span class="arrow">→</span>
+  <span class="step">POST /docraw/save 写回 .drawio</span>
+</div>
+
+<!-- ========== 8. 待拍板 ========== -->
+<div class="dec">
+  <b>要你拍的几点</b>
+  <span class="opt">①「编辑」放哪：<b>A</b> 我们自己的右侧 tab（查看/编辑两态，不跟 drawio-chat 撞） · <b>B</b> 在 drawio-chat 只读 tab 旁另开浮窗编辑 · <b>C</b> 只加「浏览器打开 app.diagrams.net」不内嵌</span>
+  <span class="opt">② 是否默认「点卡片 = 只读看」+「编辑」单独按钮（推荐）；还是点卡片直接进编辑器</span>
+  <span class="opt">③ 断网时：提示＋文本改 XML＋下载（默认），有没有必要做本地 drawio 桌面端拉起</span>
+  <span class="opt">④ 新建路径默认放 <code>diagrams/</code> 还是工作区根 / 与节点同名</span>
+</div>
+
+<div class="note" style="margin-top:14px">图例：🧭 drawio 文件节点 · 🧭 Drawio 图表类型 · 这是草图，<b>尚未改代码</b>。</div>
+
+</body>
+</html>

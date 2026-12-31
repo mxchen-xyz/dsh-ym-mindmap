@@ -44,6 +44,7 @@ function fakeReq(method, url, body) {
   return req
 }
 
+;const BASE = process.env.PLUGIN_BASE || '/dsh-ym-mindmap'
 ;(async () => {
   const wsMod = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'host', 'workspace.js')).href)
   const { workspaceDir, withWorkspacePath, listWorkspaces, getWorkspace, readWorkspaceMap, writeWorkspaceMap } = wsMod
@@ -88,11 +89,11 @@ function fakeReq(method, url, body) {
   assert.equal(wrapped.path, root04)
 
   // 4) 走一遍路由（0.4 形状）：空 → new → save → docraw
-  let r = await call('GET', '/dsh-ym-mindmap/workspaces')
+  let r = await call('GET', `${BASE}/workspaces`)
   assert.equal(r.status, 200)
   assert.equal(JSON.parse(r.body).workspaces.find((w) => w.id === 'w4').path, root04)
 
-  r = await call('GET', '/dsh-ym-mindmap/workspace?workspaceId=w4')
+  r = await call('GET', `${BASE}/workspace?workspaceId=w4`)
   let j = JSON.parse(r.body)
   assert.equal(r.status, 200)
   assert.equal(j.ok, true)
@@ -100,23 +101,23 @@ function fakeReq(method, url, body) {
   assert.equal(j.path, path.join(root04, '.dsh', 'mindmap.md'))
   assert.deepEqual(j.sessions.map((s) => s.sessionId), ['s4'])
 
-  r = await call('POST', '/dsh-ym-mindmap/new', { workspaceId: 'w4' })
+  r = await call('POST', `${BASE}/new`, { workspaceId: 'w4' })
   assert.equal(JSON.parse(r.body).ok, true)
   assert.ok(fs.existsSync(path.join(root04, '.dsh', 'mindmap.md')), '0.4 的目录里写出了 mindmap.md')
 
-  r = await call('POST', '/dsh-ym-mindmap/save', { workspaceId: 'w4', markdown: '# 根\n## 子\n' })
+  r = await call('POST', `${BASE}/save`, { workspaceId: 'w4', markdown: '# 根\n## 子\n' })
   assert.equal(JSON.parse(r.body).ok, true)
-  r = await call('GET', '/dsh-ym-mindmap/workspace?workspaceId=w4')
+  r = await call('GET', `${BASE}/workspace?workspaceId=w4`)
   j = JSON.parse(r.body)
   assert.equal(j.exists, true)
   assert.equal(j.tree.text, '根')
 
   fs.writeFileSync(path.join(root04, 'a.md'), '# 标题\n第一行\n', 'utf8')
-  r = await call('GET', '/dsh-ym-mindmap/docraw?workspaceId=w4&path=a.md')
+  r = await call('GET', `${BASE}/docraw?workspaceId=w4&path=a.md`)
   assert.ok(JSON.parse(r.body).text.includes('第一行'))
-  r = await call('GET', '/dsh-ym-mindmap/list?workspaceId=w4')
+  r = await call('GET', `${BASE}/list?workspaceId=w4`)
   assert.ok(JSON.parse(r.body).entries.some((e) => e.name === 'a.md'))
-  r = await call('GET', '/dsh-ym-mindmap/thumb?workspaceId=w4&path=a.md')
+  r = await call('GET', `${BASE}/thumb?workspaceId=w4&path=a.md`)
   assert.equal(JSON.parse(r.body).title, '标题')
 
   // 5) resolveWorkspace：没传 workspaceId 时按 cwd 对到 0.4 工作区

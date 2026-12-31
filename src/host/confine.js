@@ -6,6 +6,7 @@
  */
 import { isAbsolute, relative, resolve } from 'node:path'
 import { DOC_EXT } from '../shared/constants.js'
+import { DRAWIO_EXT } from '../shared/filekinds.js'
 
 /**
  * 把 path 限制在 root 之内。越界抛 Error('path is outside the workspace')。
@@ -36,6 +37,11 @@ export function safeUrl(input) {
 /** 只允许 .md / .markdown。 */
 export function isDocPath(path) {
   return DOC_EXT.test(String(path ?? ''))
+}
+
+/** 可读写的文本文件：.md/.markdown 之外，draw.io 的 .drawio 是 XML 文本，也允许走 docraw 读写。 */
+export function isEditableText(path) {
+  return isDocPath(path) || DRAWIO_EXT.test(String(path ?? ''))
 }
 
 /** 字节上限检查（超限抛错）。 */

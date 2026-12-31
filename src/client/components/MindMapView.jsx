@@ -8,7 +8,7 @@
  *   - 会话：点卡片 uiWorkspace.openSession；状态 4 态 + 「正在做什么」+ 5s 轮询
  *   - 绑定：右键挂文档（/list 或 URL）/ 绑会话 / 解绑 / 拖 .md 进节点
  */
-import { BASE } from '../../shared/constants.js'
+import { BASE, TOOL_PREFIX } from '../../shared/constants.js'
 import { fileKindOf, FILE_KIND_LABEL, FILE_KIND_ICON } from '../../shared/filekinds.js'
 import { createPortal } from 'react-dom'
 import { nodeHtml, nodeClassOf, flatten, bareRenameText, nodeColor } from '../lib/mindmapModel.js'
@@ -19,6 +19,8 @@ import { createHistory } from '../lib/history.js'
 import { shortcutOf } from '../lib/shortcuts.js'
 import { stateOf as sessionStateOf } from '../lib/sessionState.js'
 import { sessionFileAddress } from '../lib/fileAddress.js'
+import { buildBranchPrompt, countSubtree } from '../lib/branchPrompt.js'
+import { mergeChildMapIntoParent } from '../lib/mapMerge.js'
 
 export function isHttpUrl(url) { return /^https?:\/\//i.test(String(url ?? '')) }
 
@@ -104,18 +106,20 @@ export function pruneFolded(node) {
 // ─────────────────────────────────────────────────────────────
 
 export function genPrompt(workspaceId) {
-  const wid = workspaceId ? `\nworkspaceId = ${workspaceId}（mindmap_* 工具直接传这个，不用再猜；也可以省略，工具会按本会话 cwd 自动解析）` : ''
+  // dev 包的工具名带 TOOL_PREFIX（如 mindmap_dev_read），命名空间与正式包隔离。
+  const T = TOOL_PREFIX || 'mindmap_'
+  const wid = workspaceId ? `\nworkspaceId = ${workspaceId}（${T}* 工具直接传这个，不用再猜；也可以省略，工具会按本会话 cwd 自动解析）` : ''
   return [
     '请帮我用 mindmap 工具给当前工作区画一张思维导图。',
     wid,
     '步骤：',
-    '1) 先 mindmap_read 看现在的导图。exists=false（tree=null）就是还没有导图 → 从头建。',
-    '2) 用 mindmap_doc_list 看工作区里的 .md 文档（很多时可传 dir 缩到某个子目录），靠它们归纳主题。',
+    `1) 先 ${T}read 看现在的导图。exists=false（tree=null）就是还没有导图 → 从头建。`,
+    `2) 用 ${T}doc_list 看工作区里的 .md 文档（很多时可传 dir 缩到某个子目录），靠它们归纳主题。`,
     '3) 结构：1 个主题 = 根节点；**一级分支 3–8 个**（按项目/主题分，不要按目录结构照抄）；每个分支 2–5 条要点。',
     '4) 关键文档可以挂到节点上：行尾写 %%doc:file:<相对工作区的路径>%%；别给每个文件都挂。',
-    '5) 会话节点只列**未归档**的：先 mindmap_session_list，取 archived=false 的；行尾写 %%session:<sessionId>%%。',
-    '6) 最后 mindmap_save 写回 .dsh/mindmap.md（传 markdown 或 tree）。',
-    '写完可再 mindmap_read 回读确认。',
+    `5) 会话节点只列**未归档**的：先 ${T}session_list，取 archived=false 的；行尾写 %%session:<sessionId>%%。`,
+    `6) 最后 ${T}save 写回 .dsh/mindmap.md（传 markdown 或 tree）。`,
+    `写完可再 ${T}read 回读确认。`,
   ].join('\n')
 }
 
@@ -178,6 +182,7 @@ export function createMindMapView(React, extras = {}) {
 
     const uiWorkspace = props.uiWorkspace || extras.uiWorkspace
     const sidebarRight = props.sidebarRight || extras.sidebarRight
+    const betterSidebar = props.betterSidebar || extras.betterSidebar
     const uiConversation = props.uiConversation || extras.uiConversation
     const sessions = props.sessions || extras.sessions
 
@@ -189,7 +194,7 @@ export function createMindMapView(React, extras = {}) {
         genNote ? h('div', { className: 'mmd-toast' }, genNote) : null)
     }
     return h('div', { className: 'dsh-ym-mindmap-root', ref: rootRef },
-      h(MindMapCanvas, { React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessionStatus, sessionId, onReload: () => setTick((n) => n + 1) }))
+      h(MindMapCanvas, { React, map, workspaceId, t, uiWorkspace, sidebarRight, betterSidebar, uiConversation, sessions, sessionStatus, sessionId, onReload: () => setTick((n) => n + 1) }))
   }
 }
 
@@ -209,7 +214,7 @@ export function EmptyStateView({ React, onCreate, onGenerate, t }) {
 }
 
 // ── 画布（preview 的 .canvas + .canvastop）──────────────────────
-export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessionStatus, sessionId, onReload }) {
+export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebarRight, betterSidebar, uiConversation, sessions, sessionStatus, sessionId, onReload }) {
   const h = React.createElement
   const canvasRef = React.useRef(null)
   const worldRef = React.useRef(null)
@@ -225,6 +230,11 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   const [sessModal, setSessModal] = React.useState(null) // {sessionId, loading, data|error}
   const [renaming, setRenaming] = React.useState(null)  // {id, value}
   const [panel, setPanel] = React.useState(null)       // {type:'doc'|'sess', nodeId}
+  const [aiBusy, setAiBusy] = React.useState(false)
+  const [aiError, setAiError] = React.useState('')
+  const [mergeDialog, setMergeDialog] = React.useState(null)   // { mapId } | null（子导图重新拼接确认）
+  const [mergeBusy, setMergeBusy] = React.useState(false)
+  const [mergeError, setMergeError] = React.useState('')
   const [missing, setMissing] = React.useState(null)   // {nodeId, path}
   const [notice, setNotice] = React.useState('')
   const [exportState, setExportState] = React.useState(null) // {pct, text, error}
@@ -324,14 +334,14 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   }
   const bindDocLocal = (nodeId, path, meta) => {
     const next = cloneTree(tree); const n = findNode(next, nodeId); if (!n) return
-    n.docRef = { kind: 'local', path, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.summary ? { preview: meta.summary } : {}) }; n.sessionRef = null; n.mapRef = null
+    n.docRef = { kind: 'local', path, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.preview ? { preview: meta.preview } : {}) }; n.sessionRef = null; n.mapRef = null
     n.markers = (n.markers ?? []).filter((m) => !/^(doc:|session:|map:|map-summary:)/.test(m))
     commit(next)
   }
   const bindDocUrl = (nodeId, url, meta) => {
     if (!isHttpUrl(url)) { setNotice('只允许 http(s) 链接'); return }
     const next = cloneTree(tree); const n = findNode(next, nodeId); if (!n) return
-    n.docRef = { kind: 'url', url, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.summary ? { preview: meta.summary } : {}) }; n.sessionRef = null; n.mapRef = null
+    n.docRef = { kind: 'url', url, ...(meta && meta.title ? { title: meta.title } : {}), ...(meta && meta.preview ? { preview: meta.preview } : {}) }; n.sessionRef = null; n.mapRef = null
     n.markers = (n.markers ?? []).filter((m) => !/^(doc:|session:|map:|map-summary:)/.test(m))
     commit(next)
   }
@@ -522,6 +532,11 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   // 初始 fit：用 useLayoutEffect（和上面的量尺寸同一个 commit，在浏览器绘制前把 zoom 设好，避免先以 scale=1 闪一帧再缩回）
   React.useLayoutEffect(() => { if (!canvasRef.current || Object.keys(pos).length === 0) return; fitView() }, [pos])
 
+  // 缩放常量：下限 0.1（大图 fit 后可到 0.1+）、上限 3、每次 ×1.15 或 /1.15，避免加性步长在小子处相对步长过大。
+  const ZOOM_MIN = 0.1
+  const ZOOM_MAX = 3
+  const clampZoom = (s) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, s))
+
   const fitView = () => {
     const cw = canvasRef.current?.clientWidth || 1200
     const ch = canvasRef.current?.clientHeight || 700
@@ -531,15 +546,16 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y)
     }
     const bw = Math.max(300, maxX - minX + 400), bh = Math.max(200, maxY - minY + 300)
-    const scale = Math.min(1, Math.min(cw / bw, ch / bh) * 0.9)
+    const scale = Math.min(1, clampZoom(Math.min(cw / bw, ch / bh) * 0.9))
     setZoom({ scale, tx: 0, ty: 0 })
   }
 
   // ── 缩放/平移 ───────────────────────────────────────────────
   const onWheel = (e) => {
     e.preventDefault()
-    const s = Math.min(2, Math.max(0.4, zoom.scale + (e.deltaY < 0 ? 0.08 : -0.08)))
-    setZoom({ ...zoom, scale: s })
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15
+    const s = clampZoom((zoomRef.current?.scale ?? zoom.scale) * factor)
+    setZoom((z) => ({ ...z, scale: s }))
   }
   const onMouseDown = (e) => {
     if (e.target.closest('.md-node') || e.target.closest('.canvastop')) return
@@ -566,7 +582,12 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     if (!n) return
     const k = kindOfNode(n)
     if (k === 'doc' && hit) {
-      if (n.docRef.kind !== 'url') { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openNonMdPreview(n.docRef.path); else openDoc(n.docRef.path, id) }
+      if (n.docRef.kind !== 'url') {
+        const fk = fileKindOf(n.docRef.path)
+        if (fk === 'drawio') openDrawio(n.docRef.path)
+        else if (fk && fk !== 'md') openNonMdPreview(n.docRef.path)
+        else openDoc(n.docRef.path, id)
+      }
       else openDocUrl(n.docRef.url)
       return
     }
@@ -605,6 +626,29 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       else setFileModal({ path, data: j })
     } catch (e) { setFileModal({ path, error: String(e) }) }
   }
+  // drawio 节点 → 右侧栏的 draw.io 编辑器（同 dsh-drawio：better-sidebar 的 .drawio 文件查看器）。
+  // 首选 betterSidebar.openFile（会按 extension 找到我们的 viewer）；没装 better-sidebar 时退到 DSH 原生 sidebarRight.openResource。
+  const openDrawio = (path) => {
+    const workspaceRoot = String(map?.path || '').replace(/[\\/]\.dsh[\\/].*$/, '')
+    // betterSidebar 可能是个 ref 包装（服务晚到/卸载时会被更新），解包取最新值。
+    let bs = betterSidebar
+    if (bs && typeof bs === 'object' && 'current' in bs) bs = bs.current
+    if (!bs && typeof window !== 'undefined') bs = window.__betterSidebar
+    if (bs && typeof bs.openFile === 'function') {
+      try {
+        bs.openFile({ sessionId: sessionId || '', ...(workspaceRoot ? { cwd: workspaceRoot } : {}) }, String(path))
+        return
+      } catch (e) { /* fall through */ }
+    }
+    // 没有 better-sidebar：走 DSH 原生右侧栏（sidebarRightTabs 会认领 *.drawio）。
+    if (sidebarRight && typeof sidebarRight.openResource === 'function' && sessionId) {
+      try {
+        sidebarRight.openResource(sessionFileAddress(sessionId, workspaceRoot, path))
+        return
+      } catch (e) { /* fall through */ }
+    }
+    setNotice('打不开 draw.io 编辑器：请在右侧栏文件树点开 ' + String(path).split('/').pop())
+  }
   // Word / Excel / txt：先走 DSH 文档浮窗（已定 B），openResource 不可用/抛错 → 回落自家 FilePreviewModal
   const openNonMdPreview = (path) => { if (openFileFloat(path)) return; openFilePreview(path) }
   // 丢失的文件 → 「＋ 新建此文件」：走 POST /docraw/new（同一个接口），成功后打开编辑页。
@@ -617,11 +661,13 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       if (r && r.ok === true) {
         setMissing(null)
         setNotice('已新建：' + (r.path || m.path))
-        if (fk && fk !== 'md') openNonMdPreview(r.path || m.path)   // .xlsx→Excel 空表、.txt→文本（按后缀）
+        if (fk === 'drawio') openDrawio(r.path || m.path)
+        else if (fk && fk !== 'md') openNonMdPreview(r.path || m.path)   // .xlsx→Excel 空表、.txt→文本（按后缀）
         else setDocModal({ path: r.path || m.path, content: `# ${String(m.path).split('/').pop().replace(/\.(md|markdown)$/i, '')}\n`, mode: 'edit' })
       } else if (r && /已存在/.test(String(r.error ?? ''))) {
         setMissing(null)
-        if (fk && fk !== 'md') openNonMdPreview(m.path); else openDoc(m.path, m.nodeId)
+        if (fk === 'drawio') openDrawio(m.path)
+        else if (fk && fk !== 'md') openNonMdPreview(m.path); else openDoc(m.path, m.nodeId)
       } else setNotice('新建失败：' + ((r && r.error) || '未知错误'))
     } catch (e) { setNotice('新建失败：' + (e && e.message ? e.message : e)) }
   }
@@ -787,6 +833,69 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     if (color) n.markers.push('color:' + color)
     commit(next)
   }
+  // 「AI 处理此分支」：自动组提示词 → 新建会话 → 把提示词作为第一条消息发出
+  const sendAiBranch = async (node, requirement, trail) => {
+    if (!node || aiBusy) return
+    setAiError('')
+    try {
+      if (!uiWorkspace || typeof uiWorkspace.connectWorkspace !== 'function') { setAiError('当前没有 uiWorkspace 服务，无法新建会话'); return }
+      const prompt = buildBranchPrompt(node, requirement, { path: trail, workspaceId })
+      setAiBusy(true)
+      const sid = await uiWorkspace.connectWorkspace(workspaceId)
+      if (typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sid)
+      const scoped = sessions && typeof sessions.scope === 'function' ? sessions.scope(sid) : undefined
+      const conv = scoped && typeof scoped.get === 'function' ? scoped.get('conversation') : undefined
+      if (!conv || typeof conv.send !== 'function') {
+        setAiError('会话已新建，但发送提示词失败：没有 conversation 服务')
+        return
+      }
+      await conv.send(prompt)
+      setPanel(null)
+      setNotice('已新建会话并发送提示词（AI 会先读取该分支）')
+    } catch (e) {
+      setAiError('发送失败：' + (e && e.message ? e.message : e))
+    } finally {
+      setAiBusy(false)
+    }
+  }
+  // 右键节点 → 是否能「重新拼接到原导图」，返回要拼的 mapId（没有则 ''）
+  //   ① 当前在子图里、右键的是子图根（id === 'root'）→ 当前子图 pathStack 栈顶 mapId
+  //   ② 右键的是挂着子导图的节点（node.mapRef）→ 那个 mapId
+  const mergeMapIdFor = (nodeId) => {
+    const n = findNode(tree, nodeId)
+    if (!n) return ''
+    if (pathStack.length && n.id === 'root') return String(pathStack[pathStack.length - 1].mapId || '')
+    if (n.mapRef && n.mapRef.mapId) return String(n.mapRef.mapId)
+    return ''
+  }
+  // 执行「重新拼接到原导图」：读主图 → 把子图整棵树并到挂载节点下 → 写回主图 → 回主图视图
+  const doMergeChildMap = async (mapId, mode) => {
+    if (!mapId || mergeBusy) return
+    setMergeError('')
+    try {
+      setMergeBusy(true)
+      clearTimeout(saveTimer.current)   // 先停掉挂起的防抖保存，避免与合并写主图打架
+      const parent = await loadWorkspaceMap(workspaceId)
+      if (!parent || parent.ok === false || !parent.tree) throw new Error('读取原导图失败')
+      const child = await loadChildMap(workspaceId, mapId)
+      if (!child || child.exists === false || !child.tree) throw new Error('读取子导图失败')
+      const merged = mergeChildMapIntoParent(parent.tree, mapId, child.tree, { mode })
+      if (!merged.ok) throw new Error(merged.error === 'no-parent-node' ? '原导图里找不到挂这个子导图的节点' : merged.error)
+      const saved = await saveMap(workspaceId, merged.tree)
+      if (saved && saved.ok === false) throw new Error(saved.error || '写入原导图失败')
+      setTree(merged.tree)
+      histRef.current = createHistory(merged.tree, 50)
+      setPathStack([])
+      setSelected(null)
+      setCtx(null)
+      setMergeDialog(null)
+      setNotice(`已拼接 ${merged.added} 个节点 → 原导图`)
+    } catch (e) {
+      setMergeError('拼接失败：' + (e && e.message ? e.message : e))
+    } finally {
+      setMergeBusy(false)
+    }
+  }
   const onMenuAction = (act, arg) => {
     if (!ctx) return
     const id = ctx.id
@@ -796,16 +905,19 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       case 'clearColor': doSetColor(id, ''); break
       case 'addChild': doAddChild(id); break
       case 'addSibling': doAddSibling(id); break
+      case 'addParent': doAddParent(id); break
       case 'rename': doRename(id); break
       case 'remove': doRemove(id); break
       case 'toggleFold': doToggleFold(id); break
       case 'bindDoc': setPanel({ type: 'doc', nodeId: id }); break
       case 'bindSess': setPanel({ type: 'sess', nodeId: id }); break
       case 'createMap': doCreateChildMap(id); break
+      case 'aiBranch': setPanel({ type: 'ai', nodeId: id }); break
+      case 'mergeMap': if (arg) setMergeDialog({ mapId: String(arg), mode: 'asChild', title: (pathStack.length ? tree?.text : n?.text) || '' }); break
       case 'unbindDoc': doUnbindDoc(id); break
       case 'unbindSess': doUnbindSess(id); break
       case 'unbindMap': doUnbindMap(id); break
-      case 'openDoc': if (n?.docRef) { if (n.docRef.kind === 'url') openDocUrl(n.docRef.url); else { const fk = fileKindOf(n.docRef.path); if (fk && fk !== 'md') openNonMdPreview(n.docRef.path); else openDoc(n.docRef.path, id) } } break
+      case 'openDoc': if (n?.docRef) { if (n.docRef.kind === 'url') openDocUrl(n.docRef.url); else { const fk = fileKindOf(n.docRef.path); if (fk === 'drawio') openDrawio(n.docRef.path); else if (fk && fk !== 'md') openNonMdPreview(n.docRef.path); else openDoc(n.docRef.path, id) } } break
       case 'openSess': if (n?.sessionRef) openSessionById(n.sessionRef.sessionId); break
       case 'goMap': if (n?.mapRef) gotoMap(n.mapRef.mapId); break
       default: break
@@ -856,9 +968,10 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
         h('button', { title: '重读', onClick: reloadCurrent }, '⟳'),
         // 缩放三按钮：放在 ⟳ 旁边（原来浮在右下角会被底部提示条挡住）
         h('span', { className: 'zoomrow' },
-          h('button', { title: '放大', onClick: () => setZoom({ ...zoom, scale: Math.min(2, zoom.scale + 0.15) }) }, '＋'),
+          h('button', { title: '放大', onClick: () => setZoom((z) => ({ ...z, scale: clampZoom(z.scale * 1.15) })) }, '＋'),
           h('button', { title: '适应画布', onClick: fitView }, '⤢'),
-          h('button', { title: '缩小', onClick: () => setZoom({ ...zoom, scale: Math.max(0.4, zoom.scale - 0.15) }) }, '－'),
+          h('button', { title: '缩小', onClick: () => setZoom((z) => ({ ...z, scale: clampZoom(z.scale / 1.15) })) }, '－'),
+          h('span', { className: 'zoomval', title: '当前缩放比例', style: { fontSize: 11, opacity: 0.7, minWidth: 36, textAlign: 'right', userSelect: 'none' } }, Math.round(zoom.scale * 100) + '%'),
         ),
       ),
       // 面包屑下方、竖排的布局切换图标：逻辑图 / 思维导图
@@ -928,15 +1041,50 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       h('div', { className: 'hintbar' }, 'Enter 同级 · Tab 子节点 · Ctrl+Enter 父节点 · F2 改名 · Delete 删除 · 拖拽换父级 · Ctrl+Z 撤销 · 右键节点 → 菜单'),
     ),
     // 右键菜单
-    ctx ? h(ContextMenuView, { React, node: findNode(tree, ctx.id), x: ctx.x, y: ctx.y, onClose: () => setCtx(null), onAction: onMenuAction }) : null,
+    ctx ? h(ContextMenuView, { React, node: findNode(tree, ctx.id), x: ctx.x, y: ctx.y, mergeMapId: mergeMapIdFor(ctx.id), onClose: () => setCtx(null), onAction: onMenuAction }) : null,
     // 文档弹窗
     docModal ? h(DocModalView, { React, workspaceId, modal: docModal, setModal: setDocModal, onSaved: () => reloadCurrent?.() }) : null,
     fileModal ? h(FilePreviewModal, { React, modal: fileModal, setModal: setFileModal }) : null,
     // 会话弹窗（点会话节点）
     sessModal ? h(SessionModalView, { React, modal: sessModal, setModal: setSessModal, sessionTitle: sessionTitleOf(sessModal.sessionId), onOpenSession: openSessionById }) : null,
     // 绑文档 / 绑会话 面板
-    panel && panel.type === 'doc' ? h(BindDocPanel, { React, workspaceId, nodeId: panel.nodeId, onPick: (p, meta) => { bindDocLocal(panel.nodeId, p, meta); setPanel(null) }, onPickUrl: (u, meta) => { bindDocUrl(panel.nodeId, u, meta); setPanel(null) }, onClose: () => setPanel(null) }) : null,
+    panel && panel.type === 'doc' ? h(BindDocPanel, { React, workspaceId, nodeId: panel.nodeId, current: findNode(tree, panel.nodeId)?.docRef ?? null, onPick: (p, meta) => { bindDocLocal(panel.nodeId, p, meta); setPanel(null) }, onPickUrl: (u, meta) => { bindDocUrl(panel.nodeId, u, meta); setPanel(null) }, onClose: () => setPanel(null) }) : null,
     panel && panel.type === 'sess' ? h(BindSessionPanel, { React, sessions: liveSessions, nodeId: panel.nodeId, onPick: (sid) => { bindSession(panel.nodeId, sid); setPanel(null) }, onClose: () => setPanel(null) }) : null,
+    panel && panel.type === 'ai' ? (() => {
+      const aiNode = findNode(tree, panel.nodeId)
+      if (!aiNode) return null
+      const trail = (() => { // 根 → 该节点的标题链
+        const out = []
+        const seek = (n, acc) => {
+          const here = [...acc, bareRenameText(n.text) || '未命名']
+          if (n.id === aiNode.id) { out.push(...here); return true }
+          for (const c of n.children ?? []) if (seek(c, here)) return true
+          return false
+        }
+        seek(tree, [])
+        return out
+      })()
+      return h(AiBranchDialog, {
+        React, node: aiNode,
+        branchCount: countSubtree(aiNode),
+        pathTitles: trail,
+        busy: aiBusy,
+        error: aiError,
+        onClose: () => { if (!aiBusy) { setPanel(null); setAiError('') } },
+        onSend: (requirement) => sendAiBranch(aiNode, requirement, trail),
+      })
+    })() : null,
+    // 子导图重新拼接确认弹窗
+    mergeDialog ? h(MergeChildMapDialog, {
+      React,
+      childTitle: mergeDialog.title || '',
+      mode: mergeDialog.mode || 'asChild',
+      setMode: (mode) => setMergeDialog((d) => (d ? { ...d, mode } : d)),
+      busy: mergeBusy,
+      error: mergeError,
+      onClose: () => { if (!mergeBusy) { setMergeDialog(null); setMergeError('') } },
+      onMerge: (mode) => doMergeChildMap(mergeDialog.mapId, mode),
+    }) : null,
     // 改名输入
     renaming ? h('div', { className: 'mmd-rename', style: renameBoxStyle(renaming.id) },
       h('input', {
@@ -972,9 +1120,29 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
 function cssEsc(s) { return String(s).replace(/["\\]/g, '\\$&') }
 
 // ── 右键菜单（preview 的 #ctxmenu）────────────────────────────
-export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
+export function ContextMenuView({ React, node, x, y, onClose, onAction, mergeMapId }) {
   const h = React.createElement
-  const [palette, setPalette] = React.useState(false)
+  const [sub, setSub] = React.useState('')   // '' | 'palette'（二级菜单：节点主题色）
+  const menuRef = React.useRef(null)
+  const [pos, setPos] = React.useState({ left: x, top: y })
+  const [placed, setPlaced] = React.useState(false)
+  // 打开时一次性预判：按「当前菜单高度 + 展开色板的预留高度」算位置（不随内容变化重算）。
+  // 底部放不下就往上翻；视口太矮则贴底留 8px。
+  const MENU_FULL_BUDGET = 118   // 主题色展开后新增的高度预算（标题+色块两行+清除）
+  const measure = () => {
+    const el = menuRef.current
+    if (!el) return
+    const vw = window.innerWidth || 1200
+    const vh = window.innerHeight || 800
+    const mw = el.offsetWidth || 276
+    const mh = (el.offsetHeight || 0) + MENU_FULL_BUDGET
+    const left = Math.max(8, Math.min(x, vw - mw - 8))
+    let top = y
+    if (top + mh > vh - 8) top = Math.max(8, vh - mh - 8)
+    setPos((p) => (p.left === left && p.top === top ? p : { left, top }))
+    setPlaced(true)
+  }
+  React.useLayoutEffect(() => { measure() }, [])
   // D-05：菜单要能关掉 —— 点菜单外 / 按 Esc 都关闭（此前只能点菜单项）。
   React.useEffect(() => {
     const onDown = (e) => { if (!(e.target.closest && e.target.closest('.ctxmenu'))) onClose?.() }
@@ -985,52 +1153,141 @@ export function ContextMenuView({ React, node, x, y, onClose, onAction }) {
   }, [])
   if (!node) return null
   const k = node?.docRef ? 'doc' : node?.sessionRef ? 'sess' : node?.mapRef ? 'map' : 'plain'
-  const items = []
-  if (k === 'doc') items.push(['openDoc', node.docRef.kind === 'url' ? '🌐 在右侧浏览器打开' : ((fileKindOf(node.docRef.path) || 'md') !== 'md' ? '👁 预览文件' : '📄 打开（预览 / 编辑）')])
-  if (k === 'sess') items.push(['openSess', '↪ 打开会话'])
-  if (k === 'map') items.push(['goMap', '🧭 前往该思维导图'])
-  items.push(['addChild', '＋ 子节点'], ['addSibling', '＋ 同级'], ['rename', '✎ 改名'], ['remove', '🗑 删除'], ['---', '—'])
-  if (k === 'doc') items.push(['unbindDoc', '🔗 解绑文档'])
-  if (k === 'sess') items.push(['unbindSess', '🔗 解绑会话'])
-  if (k === 'map') items.push(['unbindMap', '🔗 解绑子导图'])
-  items.push(['bindDoc', '📄 挂文件…'], ['bindSess', '👤 绑会话…'], ['createMap', '🧭 新建子导图'], ['---', '—'])
-  items.push(['toggleFold', isFolded(node) ? '＋ 展开' : '− 折叠'])
-  items.push(['---', '—'])
-  items.push(['__palette', '🎨 节点主题色 ▸'])
-  if (nodeColor(node)) items.push(['clearColor', '🚫 清除主题色'])
+  const folded = isFolded(node)
+  const colored = !!nodeColor(node)
+  const docIsMd = k === 'doc' && ((fileKindOf(node.docRef.path) || 'md') === 'md') && node.docRef.kind !== 'url'
+  const docIsUrl = k === 'doc' && node.docRef.kind === 'url'
+  const openLabel = k === 'doc'
+    ? (docIsUrl ? '在右侧浏览器打开' : (docIsMd ? '打开（预览 / 编辑）' : '预览文件'))
+    : k === 'sess' ? '打开会话' : k === 'map' ? '前往该思维导图' : ''
+  const openAct = k === 'doc' ? 'openDoc' : k === 'sess' ? 'openSess' : k === 'map' ? 'goMap' : ''
+
+  // 菜单结构：顶部（特殊节点才有的“打开/前往”）→ 编辑 → 挂载 → 节点（主题色）→ 删除。
+  // 每组是一串行：{ act, icon, label, kbd?, sub?, disabled?, danger?, accent? }
+  const topRow = openAct ? [{ act: openAct, icon: k === 'doc' ? '👁' : k === 'sess' ? '↪' : '↗', label: openLabel, accent: true }] : null
+  const editRows = [
+    { act: 'rename', icon: '✎', label: '改名', kbd: 'F2' },
+    { act: 'addChild', icon: '＋', label: '子节点', kbd: 'Tab' },
+    { act: 'addSibling', icon: '＋', label: '同级', kbd: 'Enter' },
+    { act: 'addParent', icon: '↥', label: '父节点', kbd: 'Ctrl+↵' },
+    { act: 'toggleFold', icon: folded ? '＋' : '−', label: folded ? '展开' : '折叠' },
+  ]
+  const mountRows = [
+    { act: 'bindDoc', icon: '📄', label: '挂文件…', disabled: k !== 'plain', note: k === 'doc' ? '已绑定' : k !== 'plain' ? '互斥' : '' },
+    { act: 'bindSess', icon: '👤', label: '绑会话…', disabled: k !== 'plain', note: k === 'sess' ? '已绑定' : k !== 'plain' ? '互斥' : '' },
+    { act: 'createMap', icon: '🧭', label: '新建子导图' },
+  ]
+  const unbindRow = k === 'doc' ? { act: 'unbindDoc', icon: '🔗', label: '解绑文档', danger: true }
+    : k === 'sess' ? { act: 'unbindSess', icon: '🔗', label: '解绑会话', danger: true }
+    : k === 'map' ? { act: 'unbindMap', icon: '🔗', label: '解绑子导图', danger: true } : null
+  // 已绑定节点专用的一行（替换原来的「挂文件/绑会话」组）：
+  //   · 解绑：挂文件/绑会话/子导图三类节点都有（重排菜单时漏渲染，这里补回）
+  //   · 更换文档：在线 URL 或本地非 md 文件（图片/Excel/PDF/Word…）可用；
+  //     本地 md 笔记请用顶部「打开（预览 / 编辑）」改正文
+  const docReplaceRow = k === 'doc' && (docIsUrl || !docIsMd)
+    ? [{ act: 'bindDoc', icon: '↻', label: '更换文档…', accent: true }] : []
+  const unbindRows = unbindRow ? [unbindRow, ...docReplaceRow] : []
+  const nodeRows = [
+    { act: '__palette', icon: '🎨', label: '节点主题色' },
+  ]
+  // 「AI 处理此分支」只对**普通文本节点**且**非根节点**开放：
+  //   文档 / 会话 / 子导图节点各有自己的入口（打开 / 前往）；根节点 = 整图，走「从对话生成」。
+  const aiAllowed = k === 'plain' && node.id !== 'root'
+  const aiRows = aiAllowed ? [{ act: 'aiBranch', icon: '✦', label: 'AI 处理此分支…', ai: true }] : []
+  // 「重新拼接到原导图」：① 子图里右键子图根（id 为 root 且当前在子图里）② 主图里右键子导图节点
+  const canMerge = !!mergeMapId
+  const mergeRow = canMerge ? [{ act: 'mergeMap', icon: '⤵', label: '重新拼接到原导图', accent: true }] : []
+  const dangerRow = { act: 'remove', icon: '🗑', label: '删除节点', kbd: 'Del', danger: true }
 
   const onClick = (e) => {
     const c = e.target.closest && e.target.closest('button[data-color]')
     if (c) { onAction('setColor', c.getAttribute('data-color')); onClose(); return }
     const b = e.target.closest && e.target.closest('button[data-act]')
     if (!b) return
-    if (b.getAttribute('data-act') === '__palette') { setPalette(true); return }
+    const act = b.getAttribute('data-act')
+    if (act === '__palette') { setSub(sub === 'palette' ? '' : 'palette'); return }
     onAction(b.getAttribute('data-act'))
     onClose()
   }
-  return h('div', { className: 'ctxmenu show', style: { position: 'fixed', left: Math.min(x, (window.innerWidth || 1200) - 220) + 'px', top: Math.min(y, (window.innerHeight || 800) - 380) + 'px', display: 'flex' }, onClick },
-    ...(palette
-      ? [h('div', { key: 'pt', style: { fontSize: 11.5, padding: '4px 8px', color: 'var(--dsw-alias-label-secondary)' } }, '🎨 选一个节点主题色'),
-        h('div', { key: 'pw', style: { display: 'flex', flexWrap: 'wrap', gap: 6, padding: 6, maxWidth: 190 } },
-          ['#e64553', '#fe640b', '#df8e1d', '#40a02b', '#209fb5', '#1e66f5', '#8839ef', '#ea76cb', '#dd7878', '#7287fd'].map((col) => h('button', { key: col, 'data-color': col, title: col, style: { width: 22, height: 22, borderRadius: '50%', background: col, border: '2px solid #fff', cursor: 'pointer', padding: 0 } }))),
-        h('button', { key: 'pb', 'data-act': 'clearColor', style: { margin: '0 6px 4px' } }, '🚫 清除主题色')]
-      : items.map(([act, label], i) => act === '---' ? h('div', { key: i, className: 'sep' }) : h('button', { key: i, 'data-act': act }, label))),
+
+  const rowEl = (r, i) => {
+    const cls = 'mi' + (r.danger ? ' danger' : '') + (r.accent ? ' accent' : '') + (r.ai ? ' ai' : '') + (r.disabled ? ' disabled' : '')
+    return h('button', { key: r.act + i, type: 'button', role: 'menuitem', className: cls, 'data-act': r.disabled ? undefined : r.act, disabled: !!r.disabled },
+      h('span', { className: 'ic' }, r.icon),
+      h('span', { className: 'lb' }, r.label),
+      r.note ? h('span', { className: 'kb' }, r.note) : (r.kbd ? h('span', { className: 'kb' }, r.kbd) : null),
+      r.sub ? h('span', { className: 'arrow' }, '▸') : null,
+    )
+  }
+  // 横排小按钮（图标在上、文字在下）：编辑 / 挂载 / 交给 AI / 节点 都用它
+  const tileEl = (r) => h('button', {
+    key: r.act, type: 'button',
+    className: 'mtile' + (r.danger ? ' danger' : '') + (r.accent ? ' accent' : '') + (r.ai ? ' ai' : '') + (r.disabled ? ' disabled' : '') + (r.on ? ' on' : ''),
+    'data-act': r.disabled ? undefined : r.act,
+    disabled: !!r.disabled,
+    title: r.note ? `${r.label}（${r.note}）` : (r.kbd ? `${r.label} ${r.kbd}` : r.label),
+  },
+    h('span', { className: 'ti' }, r.icon),
+    h('span', { className: 'tl' }, r.label),
+    r.note ? h('span', { className: 'tn' }, r.note) : null,
+  )
+  // 节点主题色：点击后在菜单内（下方）展开色板，不走右侧浮层子菜单
+  const paletteEl = sub === 'palette' ? h('div', { className: 'ctxpalette', key: 'palette' },
+    h('div', { className: 'smh' }, '选一个节点主题色'),
+    h('div', { key: 'pw', className: 'ctxswatch' },
+      ['#e64553', '#fe640b', '#df8e1d', '#40a02b', '#209fb5', '#1e66f5', '#8839ef', '#ea76cb', '#dd7878', '#7287fd'].map((col) =>
+        h('button', { key: col, type: 'button', 'data-color': col, title: col, className: 'ctxcolor', 'aria-label': col, style: { background: col } })),
+    ),
+    colored ? h('button', { key: 'pb', type: 'button', className: 'mi danger', 'data-act': 'clearColor' },
+      h('span', { className: 'ic' }, '🚫'), h('span', { className: 'lb' }, '清除主题色')) : null,
+  ) : null
+
+  return h('div', { ref: menuRef, className: 'ctxmenu show', role: 'menu', style: { position: 'fixed', left: pos.left + 'px', top: pos.top + 'px', visibility: placed ? 'visible' : 'hidden' }, onClick },
+    h('div', { className: 'ctxhead' },
+      h('span', { className: 'dot' }),
+      h('span', { className: 'nm' }, bareRenameText(node.text) || '未命名'),
+    ),
+    topRow ? h('div', { className: 'ctxgroup' },
+      h('div', { className: 'sep' }),
+      ...topRow.map(rowEl),
+    ) : null,
+    canMerge ? h('div', { className: 'ctxgroup' },
+      h('div', { className: 'sep' }),
+      ...mergeRow.map(rowEl),
+    ) : null,
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '编辑'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '编辑动作' }, ...editRows.map(tileEl))),
+    // 挂载组：普通节点 → 挂文件 / 绑会话 / 新建子导图；已绑定节点 → 解绑（+ 在线/非 md 文档的「更换文档…」）
+    (unbindRows.length
+      ? h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '挂载' }, ...unbindRows.map(rowEl)))
+      : h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '挂载'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '挂载' }, ...mountRows.map(tileEl)))),
+    aiAllowed ? h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '交给 AI'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '交给 AI' }, ...aiRows.map(tileEl))) : null,
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), h('div', { className: 'mh' }, '节点'), h('div', { className: 'mmenu-row', role: 'group', 'aria-label': '节点' }, ...nodeRows.map(tileEl))),
+    paletteEl,
+    h('div', { className: 'ctxgroup' }, h('div', { className: 'sep' }), rowEl(dangerRow, 0)),
   )
 }
 
 // ── 挂文件面板（U5：两列 tab「本地文件 / 在线 URL」+ AI 缩略图 + loading）───────
 // 本地文件 = 可折叠目录树 + 搜索（命中自动展开祖先）+ 新建 md 文件 / 新建文件夹。
-export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, onClose }) {
+// current（可选）= 该节点当前绑定的 docRef（更换文档时用于「回填」原 URL / 原标题 / 原预览）。
+//   · 当前是本地文件 → 默认停在「本地文件」tab，并预选原路径、回填原标题/预览（不自动重读，避免覆盖手工改的内容）
+//   · 当前是在线 URL → 默认停在「在线 URL」tab，并回填原 URL、原标题、原预览
+// 标题与缩略图预览（summary）都可人工改后再保存；AI 可用 mindmap_doc_update_meta 改同样的字段。
+export function BindDocPanel({ React, workspaceId, nodeId, current, onPick, onPickUrl, onClose }) {
   const h = React.createElement
-  const [tab, setTab] = React.useState('local')
+  const cur = current && typeof current === 'object' ? current : null
+  const curIsUrl = !!cur && cur.kind === 'url'
+  const [tab, setTab] = React.useState(curIsUrl ? 'url' : 'local')
   const [entries, setEntries] = React.useState(null)
   const [dirs, setDirs] = React.useState([])
   const [q, setQ] = React.useState('')
-  const [collapsed, setCollapsed] = React.useState({})   // { path: true } 折叠着的目录
-  const [url, setUrl] = React.useState('')
-  const [picked, setPicked] = React.useState('')
+  const [expanded, setExpanded] = React.useState({})     // { path: true } 展开着的目录（默认全部折叠）
+  const [url, setUrl] = React.useState(curIsUrl ? String(cur.url || '') : '')
+  const [picked, setPicked] = React.useState(!curIsUrl && cur?.path ? String(cur.path) : '')
   const [loading, setLoading] = React.useState(false)
   const [summary, setSummary] = React.useState(null)   // {title, summary, via}
+  const [title, setTitle] = React.useState(cur && cur.title ? String(cur.title) : '')
+  const [pvw, setPvw] = React.useState(cur && cur.preview ? String(cur.preview) : '')
   const [error, setError] = React.useState('')
   const [newOpen, setNewOpen] = React.useState('')      // '' | 'file' | 'folder' | 'menu'
   const [newKind, setNewKind] = React.useState('md')   // 'md' | 'word' | 'excel' | 'text'
@@ -1043,6 +1300,7 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
     { id: 'md', ico: '📄', name: 'Markdown 文档', desc: '默认，弹编辑页', ext: '.md' },
     { id: 'word', ico: '📝', name: 'Word 文档', desc: '建空文档', ext: '.docx' },
     { id: 'excel', ico: '📊', name: 'Excel 表格', desc: '建空工作簿', ext: '.xlsx' },
+    { id: 'drawio', ico: '🧭', name: 'Draw.io 图表', desc: '建空图，点开在右侧画布编辑', ext: '.drawio' },
     { id: 'text', ico: '📃', name: '纯文本 txt', desc: '', ext: '.txt' },
   ]
   const kindInfo = NEW_KINDS.find((k) => k.id === newKind) || NEW_KINDS[0]
@@ -1063,19 +1321,31 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
       const j = await r.json()
       if (!j || j.ok === false) { setError(j?.error || '读取失败'); return }
       setSummary({ title: j.title || '', summary: j.summary || '', via: j.via || '' })
+      // AI / 本地兜底读出来的标题与预览 → 填进输入框，可再人工改
+      setTitle(j.title || '')
+      setPvw(j.summary || '')
     } catch (e) { setError(String(e)) } finally { setLoading(false) }
   }
   const pickLocal = (p) => { setPicked(p); read({ path: p }) }
   const readUrl = () => { const u = url.trim(); if (!u) return; setPicked(''); read({ url: u }) }
-  const canSave = !!summary && !loading
+  // 更换文档（回填了原 URL/原路径）时：没重新读也能保存（只改标题/预览的人）；新挂时必须先读取一次。
+  const hasTarget = tab === 'local' ? !!picked : isHttpUrl(url.trim())
+  // 「目标没变」才能用已保存的标题/预览直接保存；换了文件或 URL → 必须先「读取文档」重新生成缩略图。
+  const sameTarget = !!cur && (cur.kind === 'url'
+    ? (tab === 'url' && isHttpUrl(url.trim()) && String(cur.url || '').trim() === url.trim())
+    : (tab === 'local' && !!picked && String(cur.path || '') === picked))
+  const canSave = !!hasTarget && !loading && (!!summary || sameTarget)
+  const saveLabel = cur ? '保存更改' : '保存并挂到节点'
   const save = () => {
     if (!canSave) return
-    const meta = { title: summary.title, summary: summary.summary }
+    const meta = { title: title.trim(), preview: pvw.trim() }
     if (tab === 'local' && picked) onPick(picked, meta)
     else if (tab === 'url') onPickUrl(url.trim(), meta)
   }
-  const tabBtn = (id, label) => h('button', { key: id, className: 'bp-tab' + (tab === id ? ' on' : ''), onClick: () => { setTab(id); setSummary(null); setError('') } }, label)
-  const toggleDir = (path) => setCollapsed((c) => { const n = { ...c }; if (n[path]) delete n[path]; else n[path] = true; return n })
+  // 切 tab：清掉上一 tab 的「读取结果」，但标题/预览输入框保留（更换文档时回填的原标题/原预览不丢）
+  const switchTab = (id) => { if (id !== tab) { setTab(id); setSummary(null); setError('') } }
+  const tabBtn = (id, label) => h('button', { key: id, className: 'bp-tab' + (tab === id ? ' on' : ''), onClick: () => switchTab(id) }, label)
+  const toggleDir = (path) => setExpanded((e) => { const n = { ...e }; if (n[path]) delete n[path]; else n[path] = true; return n })
 
   // 新建文件（4 类型）/ 新建文件夹：成功后重新拉树，新文件自动读到缩略图（待保存）。
   const createNew = async () => {
@@ -1114,7 +1384,7 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
   const walk = (d, depth) => {
     const hasMatch = ql ? hasMatchIn(d) : true
     if (ql && !hasMatch) return
-    const open = ql ? true : !collapsed[d.path]
+    const open = ql ? true : !!expanded[d.path]
     rows.push({ type: 'dir', depth, name: d.name, path: d.path, count: d.count ?? 0, open })
     if (!open) return
     for (const c of d.children ?? []) walk(c, depth + 1)
@@ -1126,8 +1396,10 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
   const totalDirs = (() => { let n = 0; const cnt = (ds) => { for (const d of ds ?? []) { n += 1; cnt(d.children) } }; cnt(dirs); return n })()
 
   return h('div', { className: 'mmd-bindpanel', 'data-mmd-panel': 'doc' },
-    h('div', { className: 'bp-hdr' }, '挂文件'),
+    h('div', { className: 'bp-hdr' }, cur ? '更换文档' : '挂文件'),
     h('div', { className: 'bp-tabs' }, tabBtn('local', '本地文件'), tabBtn('url', '在线 URL')),
+    // 中段全部装进可滚动容器：内容再长也只滚中段，底部「取消/挂载」始终可见
+    h('div', { className: 'bp-scroll' },
     tab === 'local'
       ? h('div', { className: 'bp-zone' },
           h('input', { className: 'bp-input', placeholder: '搜索当前工作区的文件…', value: q, onChange: (e) => setQ(e.target.value) }),
@@ -1169,17 +1441,25 @@ export function BindDocPanel({ React, workspaceId, nodeId, onPick, onPickUrl, on
               h('span', { className: 'bp-tw' }), h('span', { className: 'bp-ico' }, '📄'), h('span', { className: 'bp-nm' }, highlight(e.name, e.path))))),
           h('div', { className: 'bp-treefoot' }, ql ? `命中 ${totalFiles} 个文件` : `共 ${totalFiles} 个文件 · ${totalDirs} 个文件夹`))
       : h('div', { className: 'bp-zone' },
-          h('textarea', { className: 'bp-input', placeholder: 'https://…', value: url, onChange: (e) => setUrl(e.target.value), rows: 2 }),
-          h('div', { className: 'bp-foot', style: { padding: 0 } }, h('button', { className: 'bp-btn', onClick: readUrl, disabled: loading || !url.trim() }, '读取文档 →'))),
+          h('textarea', { className: 'bp-input', placeholder: 'https://…', value: url, onChange: (e) => { setUrl(e.target.value); setSummary(null); setError('') }, rows: 2 }),
+          h('div', { className: 'bp-foot', style: { padding: 0 } }, h('button', { className: 'bp-btn', onClick: readUrl, disabled: loading || !url.trim() || !isHttpUrl(url.trim()), title: isHttpUrl(url.trim()) ? '读取该网址并生成缩略图' : '只允许 http(s) 链接' }, '读取文档 →'))),
     loading ? h('div', { className: 'bp-loading' }, '正在读取文档并生成 AI 缩略图…') : null,
     error ? h('div', { className: 'bp-loading', style: { color: 'var(--dsw-alias-state-error-primary)' } }, '读取失败：' + error) : null,
-    summary ? h('div', { className: 'bp-card' },
-      h('div', { className: 'bp-ct' }, '文档缩略图' + (summary.via === 'local' ? '（本地兜底）' : '')),
-      h('div', { style: { marginTop: 4 } }, summary.title || '（无标题）'),
-      h('div', { className: 'bp-cs' }, summary.summary || '')) : null,
+    // 标题 + 缩略图预览：人工可改；读取文档 → AI 生成后自动回填，也可由 AI 工具（mindmap_doc_update_meta）改同样的字段
+    h('div', { className: 'bp-card bp-meta-card', 'data-mmd-meta': 'doc' },
+      h('div', { className: 'bp-ct' }, '节点卡片' + (summary ? (summary.via === 'local' ? '（本地兜底）' : '（AI 生成）') : (cur ? '（沿用已保存的标题 / 预览）' : ''))),
+      h('div', { className: 'bp-meta-row' },
+        h('label', { className: 'bp-meta-lbl' }, '标题'),
+        h('input', { className: 'bp-input bp-meta-input', 'data-mm-input': 'doc-title', placeholder: summary?.title || '标题（留空则用文件名）', value: title, onChange: (e) => setTitle(e.target.value), spellCheck: false }),
+      ),
+      h('div', { className: 'bp-meta-row' },
+        h('label', { className: 'bp-meta-lbl' }, '缩略图预览'),
+        h('textarea', { className: 'bp-input bp-meta-input', 'data-mm-input': 'doc-preview', placeholder: summary?.summary || '给节点卡片的一句预览（留空则用正文前两行）', value: pvw, onChange: (e) => setPvw(e.target.value), rows: 2, spellCheck: false }),
+      ),
+    )),
     h('div', { className: 'bp-foot' },
       h('button', { className: 'bp-btn', onClick: onClose }, '取消'),
-      h('button', { className: 'bp-btn primary', onClick: save, disabled: !canSave }, '保存并挂到节点')),
+      h('button', { className: 'bp-btn primary', onClick: save, disabled: !canSave }, saveLabel)),
   )
 }
 
@@ -1198,6 +1478,78 @@ export function BindSessionPanel({ React, sessions, nodeId, onPick, onClose }) {
             h('span', { className: 'bp-sub' }, stateText(s))))
         : h('div', { className: 'bp-empty' }, '当前工作区没有可选会话')),
     h('div', { className: 'bp-foot' }, h('button', { className: 'bp-btn', onClick: onClose }, '取消')),
+  )
+}
+
+// ── AI 处理此分支（弹窗：节点名 + 「你想让 AI 做什么？」 + 取消 / 发给 AI）────
+// 提示词只含节点身份 + 用户要求 + 约束；分支内容由 AI 自己用 mindmap_read 读。
+export function AiBranchDialog({ React, node, branchCount, pathTitles, busy, error, onSend, onClose }) {
+  const h = React.createElement
+  const [text, setText] = React.useState('')
+  const taRef = React.useRef(null)
+  const name = bareRenameText(node?.text) || '未命名节点'
+  React.useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose?.() }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [busy])
+  React.useEffect(() => { try { taRef.current && taRef.current.focus() } catch { /* ignore */ } }, [])
+  const canSend = !!text.trim() && !busy
+  const send = () => { if (canSend) onSend(text.trim()) }
+  return h('div', { className: 'mmd-bindpanel mmd-aidialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'AI 处理此分支' },
+    h('div', { className: 'bp-hdr' }, '✦ AI 处理此分支'),
+    h('div', { className: 'bp-ai-node' },
+      h('span', { className: 'bp-ai-nm' }, '节点：', h('b', null, name)),
+      h('span', { className: 'bp-ai-count' }, `分支 ${branchCount} 个节点`),
+    ),
+    h('div', { className: 'bp-ai-body' },
+      h('label', { className: 'bp-ai-label' }, '你想让 AI 做什么？'),
+      h('textarea', {
+        ref: taRef,
+        className: 'bp-input bp-ai-input',
+        rows: 4,
+        placeholder: '例：按这些节点补一份实施方案，别改我原来的标题；或：把这几个分支合并成一个更清晰的分类',
+        value: text,
+        disabled: busy,
+        onChange: (e) => setText(e.target.value),
+        onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send() } },
+      }),
+      h('div', { className: 'bp-hint' }, '必填。AI 会先读取这个节点下面所有节点，再结合你的要求执行。'),
+      error ? h('div', { className: 'bp-hint bp-hint-err' }, error) : null,
+    ),
+    h('div', { className: 'bp-foot' },
+      h('button', { className: 'bp-btn', onClick: onClose, disabled: busy }, '取消'),
+      h('button', { className: 'bp-btn primary', onClick: send, disabled: !canSend }, busy ? '正在发送…' : '发给 AI'),
+    ),
+  )
+}
+
+// ── 子导图「重新拼接到原导图」确认弹窗 ─────────────────────────
+export function MergeChildMapDialog({ React, childTitle, mode, setMode, busy, error, onMerge, onClose }) {
+  const h = React.createElement
+  React.useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose?.() }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [busy])
+  const radio = (id, text) => h('label', { key: id, className: 'bp-mg-radio' + (mode === id ? ' on' : '') },
+    h('input', { type: 'radio', name: 'merge-mode', checked: mode === id, disabled: busy, onChange: () => setMode(id) }),
+    h('span', null, text),
+  )
+  return h('div', { className: 'mmd-bindpanel mmd-mgdialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': '重新拼接到原导图' },
+    h('div', { className: 'bp-hdr' }, '⤵ 重新拼接到原导图'),
+    h('div', { className: 'bp-mg-body' },
+      h('div', { className: 'bp-mg-note' }, '把子导图 ', h('b', null, `「${childTitle || '子导图'}」`), ' 合并回原导图（挂载它的节点下）。'),
+      h('div', { className: 'bp-mg-label' }, '合并方式'),
+      radio('asChild', '子图根 → 作为挂载节点的子节点挂上去（保留中心主题层级）'),
+      radio('replace', '子图根替换挂载节点（用子图根的标题和子节点）'),
+      h('div', { className: 'bp-hint' }, '子图文件 .dsh/mindmaps/ 仍保留（不删）；合并后挂载节点变回普通节点，内容展开在原导图里。'),
+      error ? h('div', { className: 'bp-hint bp-hint-err' }, error) : null,
+    ),
+    h('div', { className: 'bp-foot' },
+      h('button', { className: 'bp-btn', onClick: onClose, disabled: busy }, '取消'),
+      h('button', { className: 'bp-btn primary', onClick: () => onMerge(mode), disabled: busy }, busy ? '正在拼接…' : '合并到原导图'),
+    ),
   )
 }
 
