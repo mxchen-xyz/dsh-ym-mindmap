@@ -621,16 +621,19 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       else setFileModal({ path, data: j })
     } catch (e) { setFileModal({ path, error: String(e) }) }
   }
-  // drawio 节点 → 内置 drawio 画布（自己解析 XML + SVG 渲染 + 拖节点写回）。
-  // 读：GET /file-preview（kind=drawio → text）；写：POST /docraw/save（confine 已放行 .drawio）。
+  // drawio 节点 → 本地 draw.io 运行时画布（vendor/drawio，离线；/runtime 静态 + /drawio API）。
+  // 读：GET /drawio/read（带 version）→ 打开画布；写：POST /drawio/save（baseVersion 乐观锁）。
   const openDrawio = async (path) => {
     try {
-      const j = await loadFilePreview(workspaceId, path)
-      if (!j || j.ok === false || j.error) { setFileModal({ path, error: (j && j.error) || '读取失败' }); return }
-      setDrawioModal({ path, text: j.text ?? '' })
+      const r = await fetch(`${BASE}/drawio/read?workspaceId=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}`).then((x) => x.json())
+      if (!r || r.ok === false) { setFileModal({ path, error: (r && r.error) || '读取失败' }); return }
+      setDrawioModal({ path, text: r.text ?? '', version: r.version || '', workspaceId })
     } catch (e) { setNotice('打开 drawio 失败：' + (e && e.message ? e.message : e)) }
   }
-  const saveDrawio = (path, text) => saveDocRaw(workspaceId, path, text)
+  const saveDrawio = (path, text, baseVersion) => fetch(`${BASE}/drawio/save`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ workspaceId, path, content: text, baseVersion }),
+  }).then((x) => x.json())
   // Word / Excel / txt：先走 DSH 文档浮窗（已定 B），openResource 不可用/抛错 → 回落自家 FilePreviewModal
   const openNonMdPreview = (path) => { if (openFileFloat(path)) return; openFilePreview(path) }
   // 丢失的文件 → 「＋ 新建此文件」：走 POST /docraw/new（同一个接口），成功后打开编辑页。
@@ -1026,7 +1029,12 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     // 文档弹窗
     docModal ? h(DocModalView, { React, workspaceId, modal: docModal, setModal: setDocModal, onSaved: () => reloadCurrent?.() }) : null,
     fileModal ? h(FilePreviewModal, { React, modal: fileModal, setModal: setFileModal }) : null,
-    drawioModal ? h(DrawioCanvasModal, { React, modal: drawioModal, onClose: () => setDrawioModal(null), onSaved: () => reloadCurrent?.(), saveText: (next) => saveDrawio(drawioModal.path, next) }) : null,
+    drawioModal ? h(DrawioCanvasModal, {
+      React, modal: drawioModal,
+      onClose: () => setDrawioModal(null),
+      onSaved: () => reloadCurrent?.(),
+      saveWithVersion: (next, baseVersion) => saveDrawio(drawioModal.path, next, baseVersion),
+    }) : null,
     // 会话弹窗（点会话节点）
     sessModal ? h(SessionModalView, { React, modal: sessModal, setModal: setSessModal, sessionTitle: sessionTitleOf(sessModal.sessionId), onOpenSession: openSessionById }) : null,
     // 绑文档 / 绑会话 面板

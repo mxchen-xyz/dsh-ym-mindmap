@@ -93,21 +93,86 @@ const { pathToFileURL } = require('node:url')
   assert.equal(j.kind, 'drawio')
   assert.ok(String(j.text || '').includes('<mxfile'), 'file-preview 返回 XML 文本给内置画布')
 
-  // ── 7) 客户端接线：drawio 画布 = 官方 embed 编辑器；不再有内置画布 ──
+  // ── 7) 客户端接线：drawio 画布 = 本地离线 draw.io 运行时（vendor/drawio）──
   const view = fs.readFileSync(path.join(root, 'src', 'client', 'components', 'MindMapView.jsx'), 'utf8')
   assert.ok(view.includes('DrawioCanvasModal'), 'MindMapView 接入 drawio 画布')
   assert.ok(view.includes("fk === 'drawio'"), '点击 drawio 节点走 openDrawio')
   assert.ok(view.includes('Draw.io 图表'), '新建文件类型加 Draw.io 图表')
   const modal = fs.readFileSync(path.join(root, 'src', 'client', 'components', 'DrawioCanvasModal.jsx'), 'utf8')
-  assert.ok(modal.includes('https://embed.diagrams.net'), '画布用 draw.io 官方 embed 编辑器')
+  assert.ok(modal.includes('${BASE}/runtime/index.html'), '画布 iframe 指向本插件 host 的本地 runtime 路由')
+  assert.ok(!modal.includes('https://embed.diagrams.net'), '不再依赖远程官方 embed')
   assert.ok(modal.includes("embed=1") && modal.includes('proto=json'), 'embed 模式 + JSON 协议')
-  assert.ok(modal.includes("h('iframe'"), '用官方 iframe')
-  assert.ok(modal.includes("event: 'init'") || modal.includes("'init'"), '监听 init 后发 load')
-  assert.ok(modal.includes("action: 'load'") && modal.includes('autosave: 1'), 'load + autosave')
+  assert.ok(modal.includes('offline=1') && modal.includes('local=1'), '离线/本地参数')
+  assert.ok(modal.includes("h('iframe'"), '用 iframe 嵌入本地运行时编辑器')
+  assert.ok(modal.includes("d.event === 'configure'") && modal.includes("action: 'configure'"), '响应 configure 事件下发 compressXml 等配置')
+  assert.ok(modal.includes("d.event === 'init'") && modal.includes("action: 'load'") && modal.includes('autosave: 1'), 'init → load + autosave')
   assert.ok(modal.includes("'autosave'") && modal.includes("'save'"), '收 autosave/save 事件')
-  assert.ok(modal.includes('e.origin !== EMBED_ORIGIN'), '只信 embed.diagrams.net 的消息')
-  assert.ok(modal.includes('无法访问 draw.io 官方编辑器'), '访问不通时给提示')
+  assert.ok(modal.includes('e.origin !== origin') && modal.includes('e.source !== win'), '只信同源 + 同一个 iframe 的消息')
+  assert.ok(modal.includes('saveWithVersion') && modal.includes('baseVersion'), '保存走带 version 乐观锁的 /drawio/save')
+  assert.ok(modal.includes('draw.io 画布加载超时'), '运行时没响应时给出提示')
   assert.ok(!modal.includes('内置画布') && !modal.includes('writeDrawioGeometry') && !modal.includes("h('rect'") && !modal.includes("h('ellipse'"), '不再有内置画布')
+
+  // ── 8) host：本地运行时静态路由 ──
+  const rtRes = () => ({ status: 0, body: '', headers: {}, writeHead(s, h) { this.status = s; this.headers = h || {} }, end(b) { this.body = b ? b.toString() : '' } })
+  const rtGet = async (url) => { const r = rtRes(); await handler({ method: 'GET', url, headers: { host: '127.0.0.1' } }, r); return r }
+  const rtPost = async (url, payload) => {
+    const r = rtRes(); const raw = Buffer.from(JSON.stringify(payload), 'utf8')
+    const req = { method: 'POST', url, headers: { host: '127.0.0.1', 'content-type': 'application/json' }, on() {}, destroy() {} }
+    req.on = (ev, fn) => { if (ev === 'data') queueMicrotask(() => fn(raw)); if (ev === 'end') queueMicrotask(fn); return req }
+    await handler(req, r); return r
+  }
+  const idx = await rtGet(`${BASE}/runtime/index.html`)
+  assert.equal(idx.status, 200, 'runtime index.html 200')
+  assert.ok(/text\/html/.test(idx.headers['content-type']), 'index.html 返回 HTML MIME')
+  assert.ok(String(idx.body).includes('bootstrap.js'), 'index.html 含 draw.io 启动脚本')
+  const pre = await rtGet(`${BASE}/runtime/js/PreConfig.js`)
+  assert.equal(pre.status, 200, 'PreConfig.js 200')
+  assert.ok(String(pre.body).includes('offline'), 'PreConfig 带离线配置')
+  const appjs = await rtGet(`${BASE}/runtime/js/app.min.js`)
+  assert.equal(appjs.status, 200, 'app.min.js 200')
+  assert.ok(String(appjs.headers['content-type'] || '').includes('javascript'), 'app.min.js 是 JS MIME')
+  const miss = await rtGet(`${BASE}/runtime/no-such-file.js`)
+  assert.equal(miss.status, 404, 'runtime 缺文件 404')
+  const trav = await rtGet(`${BASE}/runtime/..%2f..%2fpackage.json`)
+  assert.ok(trav.status === 403 || trav.status === 404, 'runtime 目录遍历被拒')
+  assert.ok(!String(trav.body).includes('dsh-ym-mindmap-dev'), '不泄露包元数据')
+
+  // ── 9) host：/drawio API（read / meta / save 乐观锁）──
+  const p = 'diagrams/架构图.drawio'
+  const q = `workspaceId=w1&path=${encodeURIComponent(p)}`
+  const read1 = await rtGet(`${BASE}/drawio/read?${q}`)
+  assert.equal(read1.status, 200, 'GET /drawio/read 200')
+  const r1 = JSON.parse(String(read1.body))
+  assert.equal(r1.ok, true); assert.ok(r1.version, 'read 返回 version'); assert.ok(String(r1.text).includes('<mxfile'), 'read 返回 XML')
+  const meta1 = await rtGet(`${BASE}/drawio/meta?${q}`)
+  assert.equal(JSON.parse(String(meta1.body)).version, r1.version, 'meta 与 read 版本一致')
+  assert.equal(JSON.parse(String(meta1.body)).size, Buffer.byteLength(wtxt, 'utf8'), 'meta 返回字节数')
+
+  const edited = '<mxfile host="n"><diagram id="d" name="P1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="n" value="新节点" vertex="1" parent="1"><mxGeometry x="10" y="20" width="90" height="40" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>'
+  const save1 = await rtPost(`${BASE}/drawio/save`, { workspaceId: 'w1', path: p, content: edited, baseVersion: r1.version })
+  assert.equal(save1.status, 200, 'POST /drawio/save 200')
+  const s1 = JSON.parse(String(save1.body))
+  assert.equal(s1.ok, true); assert.ok(s1.version && s1.version !== r1.version, '保存后 version 更新')
+  assert.equal(fs.readFileSync(path.join(wsRoot, p), 'utf8'), edited, '写回到工作区文件')
+
+  // 旧 baseVersion（模拟外部修改过）→ 409 冲突，文件不被覆写
+  const stale = await rtPost(`${BASE}/drawio/save`, { workspaceId: 'w1', path: p, content: '<mxfile>stale</mxfile>', baseVersion: r1.version })
+  assert.equal(stale.status, 409, '旧版本保存 → 409 冲突')
+  const sj = JSON.parse(String(stale.body))
+  assert.equal(sj.ok, false); assert.equal(sj.conflict, true)
+  assert.equal(fs.readFileSync(path.join(wsRoot, p), 'utf8'), edited, '冲突时不覆盖文件')
+  // 用最新 version 再存 → 成功
+  const save2 = await rtPost(`${BASE}/drawio/save`, { workspaceId: 'w1', path: p, content: edited + ' ', baseVersion: s1.version })
+  assert.equal(save2.status, 200, '最新版本可继续保存')
+
+  // 路径约束：非 .drawio / 越界 / 未知工作区被拒
+  const bad1 = await rtPost(`${BASE}/drawio/save`, { workspaceId: 'w1', path: '../x.drawio', content: 'x' })
+  assert.equal(bad1.status, 400, '越界路径被拒')
+  assert.ok(!fs.existsSync(path.join(wsRoot, '..', 'x.drawio')), '没有写出工作区之外的文件')
+  const bad2 = await rtPost(`${BASE}/drawio/save`, { workspaceId: 'w1', path: 'a.txt', content: 'x' })
+  assert.equal(bad2.status, 400, '非 .drawio 后缀被拒')
+  const bad3 = await rtGet(`${BASE}/drawio/read?workspaceId=nope&path=${encodeURIComponent(p)}`)
+  assert.equal(bad3.status, 404, '未知工作区被拒')
 
   fs.rmSync(wsRoot, { recursive: true, force: true })
   console.log('drawio.test.cjs OK')

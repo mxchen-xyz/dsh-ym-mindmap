@@ -28,6 +28,7 @@ import { llmSummarize, localSummary } from './docSummary.js'
 import { excelPreview, wordPreview } from './officePreview.js'
 import { buildExportZip } from './exportHtml.js'
 import { VERSION as PKG_VERSION } from './version.js'
+import { serveRuntime, handleDrawioApi } from './drawioRuntime.js'
 
 // 版本号唯一来源：package.json 的 version（发布时只改 package.json）。
 export const VERSION = PKG_VERSION
@@ -74,6 +75,15 @@ export function createHandler(ctx) {
 
     try {
       if (route === '/health') return sendJson(res, { ok: true, version: VERSION })
+
+      // drawio 离线运行时（vendor/drawio）静态资源：GET /dsh-ym-mindmap/runtime/*
+      if (route === '/runtime' || route.startsWith('/runtime/')) {
+        if (await serveRuntime(req, res, route)) return
+      }
+      // drawio 文件 API（乐观锁写回 / 版本查询 / 带 version 读取）
+      if (route.startsWith('/drawio/')) {
+        return handleDrawioApi(req, res, route, ctx, { sendJson, readBody, getWorkspace })
+      }
 
       if (route === '/workspaces' && method === 'GET') {
         return sendJson(res, { ok: true, workspaces: listWorkspaces(ctx) })
