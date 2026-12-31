@@ -65,7 +65,8 @@ export function readBody(req, limit = MAX_SAVE_BYTES) {
  * 造路由 handler。ctx 依赖可注入（单测时给假实现）。
  * @param {object} ctx { workspaceRegistry, sessionEventReader? }
  */
-export function createHandler(ctx) {
+export function createHandler(ctx, options = {}) {
+  const installer = options.installer ?? null
   return async function handle(req, res) {
     const host = req.headers?.host ?? '127.0.0.1'
     const url = new URL(req.url ?? '/', `http://${host}`)
@@ -76,13 +77,13 @@ export function createHandler(ctx) {
     try {
       if (route === '/health') return sendJson(res, { ok: true, version: VERSION })
 
-      // drawio 离线运行时（vendor/drawio）静态资源：GET /dsh-ym-mindmap/runtime/*
+      // drawio 离线运行时（webapp，首次使用下载）静态资源：GET /dsh-ym-mindmap/runtime/*
       if (route === '/runtime' || route.startsWith('/runtime/')) {
         if (await serveRuntime(req, res, route)) return
       }
       // drawio 文件 API（乐观锁写回 / 版本查询 / 带 version 读取）
       if (route.startsWith('/drawio/')) {
-        return handleDrawioApi(req, res, route, ctx, { sendJson, readBody, getWorkspace, resolveDrawioScope })
+        return handleDrawioApi(req, res, route, ctx, { sendJson, readBody, getWorkspace, resolveDrawioScope, installer })
       }
 
       if (route === '/workspaces' && method === 'GET') {

@@ -118,7 +118,8 @@ const { pathToFileURL } = require('node:url')
   const modal = fs.readFileSync(path.join(root, 'src', 'client', 'components', 'DrawioCanvasModal.jsx'), 'utf8')
   assert.ok(modal.includes('${BASE}/runtime/index.html') && modal.includes('offline=1'), '旧弹窗保留离线实现（兼容备用）')
 
-  // ── 8) host：本地运行时静态路由 ──
+  // ── 8) host：runtime 静态路由（未安装 → 409 引导；安装后从 webapp 目录服务）──
+  const rt = await import(pathToFileURL(path.join(root, 'src', 'host', 'drawioRuntime.js')).href)
   const rtRes = () => ({ status: 0, body: '', headers: {}, writeHead(s, h) { this.status = s; this.headers = h || {} }, end(b) { this.body = b ? b.toString() : '' } })
   const rtGet = async (url) => { const r = rtRes(); await handler({ method: 'GET', url, headers: { host: '127.0.0.1' } }, r); return r }
   const rtPost = async (url, payload) => {
@@ -127,13 +128,22 @@ const { pathToFileURL } = require('node:url')
     req.on = (ev, fn) => { if (ev === 'data') queueMicrotask(() => fn(raw)); if (ev === 'end') queueMicrotask(fn); return req }
     await handler(req, r); return r
   }
+  // 未安装：409 + 引导 action
+  const notInstalled = await rtGet(`${BASE}/runtime/index.html`)
+  assert.equal(notInstalled.status, 409, 'webapp 未安装时 runtime 返回 409')
+  const ni = JSON.parse(String(notInstalled.body))
+  assert.equal(ni.action, 'install', '409 引导 action=install')
+
+  // 安装后：注入一个最小 webapp fixture（模拟 WebappInstaller 解压结果）
+  const waRoot = path.join(wsRoot, '.webapp-fixture')
+  fs.mkdirSync(path.join(waRoot, 'js'), { recursive: true })
+  fs.writeFileSync(path.join(waRoot, 'index.html'), '<!doctype html><title>drawio fixture</title><script src="js/app.min.js"></script>', 'utf8')
+  fs.writeFileSync(path.join(waRoot, 'js', 'app.min.js'), '/* fixture app.min.js */', 'utf8')
+  rt.setRuntimeRoot(waRoot)
   const idx = await rtGet(`${BASE}/runtime/index.html`)
-  assert.equal(idx.status, 200, 'runtime index.html 200')
+  assert.equal(idx.status, 200, 'runtime index.html 200（安装后）')
   assert.ok(/text\/html/.test(idx.headers['content-type']), 'index.html 返回 HTML MIME')
-  assert.ok(String(idx.body).includes('bootstrap.js'), 'index.html 含 draw.io 启动脚本')
-  const pre = await rtGet(`${BASE}/runtime/js/PreConfig.js`)
-  assert.equal(pre.status, 200, 'PreConfig.js 200')
-  assert.ok(String(pre.body).includes('offline'), 'PreConfig 带离线配置')
+  assert.ok(String(idx.body).includes('app.min.js'), 'index.html 含启动脚本引用')
   const appjs = await rtGet(`${BASE}/runtime/js/app.min.js`)
   assert.equal(appjs.status, 200, 'app.min.js 200')
   assert.ok(String(appjs.headers['content-type'] || '').includes('javascript'), 'app.min.js 是 JS MIME')
@@ -142,6 +152,23 @@ const { pathToFileURL } = require('node:url')
   const trav = await rtGet(`${BASE}/runtime/..%2f..%2fpackage.json`)
   assert.ok(trav.status === 403 || trav.status === 404, 'runtime 目录遍历被拒')
   assert.ok(!String(trav.body).includes('dsh-ym-mindmap-dev'), '不泄露包元数据')
+  rt.setRuntimeRoot(null)
+
+  // ── 8b) webapp-status：有 installer → 快照；POST 启动（假 installer，不真下载）──
+  const fakeInstaller = {
+    status: async () => ({ phase: 'missing', ready: false, version: 'v33.0.2', received: 0, total: 54910042, webappRoot: 'X' }),
+    ensure: async () => ({ phase: 'downloading', ready: false, version: 'v33.0.2', received: 1024, total: 54910042, webappRoot: 'X' }),
+  }
+  const handler2 = routes.createHandler(ctx, { installer: fakeInstaller })
+  const rtGet2 = async (url) => { const r = rtRes(); await handler2({ method: 'GET', url, headers: { host: '127.0.0.1' } }, r); return r }
+  const rtPost2 = async (url) => { const r = rtRes(); await handler2({ method: 'POST', url, headers: { host: '127.0.0.1' } }, r); return r }
+  const ws1 = await rtGet2(`${BASE}/drawio/webapp-status`)
+  assert.equal(ws1.status, 200, 'webapp-status GET 200')
+  assert.equal(JSON.parse(String(ws1.body)).phase, 'missing', 'GET 返回当前快照')
+  const ws2 = await rtPost2(`${BASE}/drawio/webapp-status`)
+  assert.equal(JSON.parse(String(ws2.body)).phase, 'downloading', 'POST 启动安装并返回进度')
+  const ws3 = await rtGet(`${BASE}/drawio/webapp-status`)
+  assert.equal(ws3.status, 500, '无 installer 时 webapp-status 500')
 
   // ── 9) host：/drawio API（read / meta / save 乐观锁）──
   const p = 'diagrams/架构图.drawio'

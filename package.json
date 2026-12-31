@@ -31,7 +31,6 @@
     "src/**",
     "lib/**",
     "cordis.patch.yml",
-    "vendor",
     "locale/*.json",
     "docs",
     "icon.svg",
@@ -42,7 +41,9 @@
     "node": ">=20"
   },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -56,5 +57,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node tests/run-all.cjs"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.0"
   }
 }

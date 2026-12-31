@@ -54,7 +54,7 @@
 | 键盘编辑 | `Tab` 子节点 · `Enter` 同级 · `Ctrl+Enter` 父节点 · `F2` 改名 · `Delete` 删除 · `Ctrl+Z` 撤销 · 双击改名 |
 | 唯一菜单 | 右键上下文菜单：＋子节点 / ＋同级 / ✎改名 / 🗑删除 / 折叠展开 / 📄挂文件… / 👤绑会话… / 🧭新建子导图 / 解绑 |
 | 文件预览 | `fileKindOf` → `md / image / excel / pdf / word`；图片与 PDF 直接内嵌，Excel / Word 服务端解析后预览 |
-| Draw.io 节点 | `.drawio` 文件以卡片挂在导图上，点击节点弹出本地离线的 draw.io 编辑器（draw.io 31.4.5 运行时内置在 `vendor/drawio`，不访问 diagrams.net）。画布通过 `/dsh-ym-mindmap/runtime/*` 提供静态资源，编辑后防抖自动保存回工作区 `.drawio`；带 `baseVersion` 乐观锁防止覆盖外部修改（冲突时可载入最新版本）。第三方声明见 `docs/drawio-第三方声明.md`。 |
+| Draw.io 节点 | `.drawio` 文件以卡片挂在导图上，点击节点在**右侧栏**打开 draw.io 编辑器（有 `dsh-better-sidebar` 走其文件查看器，没有则降级 DSH 原生侧栏 tab）。编辑器运行时（draw.io v33.0.2）**首次使用时自动下载**（约 52MB，SHA256 校验，多源：Gitee 自托管 → GitHub → ghproxy），落盘 `~/.dsh/storages/dsh-ym-mindmap/`，之后完全离线、不访问 diagrams.net。编辑后防抖自动保存回工作区 `.drawio`；带 `baseVersion` 乐观锁防止覆盖外部修改（冲突条提供「读磁盘 / 覆盖」）。第三方声明见 `docs/drawio-第三方声明.md`。 |
 | 挂文件面板 | 本地文件 = **可折叠目录树** + 搜索（命中自动展开祖先）；「＋ 新建 md 文件」「＋ 新建文件夹」；文件丢失提示条加「＋ 新建此文件」 |
 | 布局检测 | 重排后算同父相邻子节点 bbox 间隙，过小则 toast「布局检测：N 处节点间距偏小」 |
 | 导出 | 右上角「导出 HTML」→ 只读 HTML 工程 zip（`index.html` + `maps/` + `sessions/` + `data/` + `files/` + `assets/` + `manifest.json`），带进度，默认落到系统下载目录 |

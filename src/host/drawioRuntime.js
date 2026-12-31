@@ -1,8 +1,9 @@
 /**
- * dsh-ym-mindmap — drawio 离线运行时（vendor/drawio）+ .drawio 文件 API。
+ * dsh-ym-mindmap — drawio 离线运行时（首次使用下载到 ~/.dsh/storages）+ .drawio 文件 API。
  *
  * 思路参考 @civilization/dsh-drawio 的本地静态运行时方案，但按我们插件的约定重写：
- *   - GET  /dsh-ym-mindmap/runtime/*      静态资源（index.html?embed=1&proto=json&offline=1… → draw.io 离线编辑器）
+ *   - GET  /dsh-ym-mindmap/runtime/*      静态资源（index.html?embed=1&proto=json&offline=1… → draw.io 离线编辑器；未安装时 409 引导）
+ *   - GET|POST /dsh-ym-mindmap/drawio/webapp-status   编辑器资源状态 / 启动下载（GET 查询，POST 启动）
  *   - POST /dsh-ym-mindmap/drawio/save    { workspaceId, path, content, baseVersion } 乐观锁写回 .drawio
  *   - GET  /dsh-ym-mindmap/drawio/meta    ?workspaceId=&path=  → { ok, path, version, size }（版本号 = mtimeMs:size）
  *
@@ -10,9 +11,9 @@
  */
 import { stat, readFile } from 'node:fs/promises'
 import { extname, join, normalize, relative, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { BASE } from '../shared/constants.js'
 import { confine } from './confine.js'
+import { DRAWIO_VERSION, DRAWIO_SHA256 } from './webappInstall.js'
 
 export const RUNTIME_BASE = `${BASE}/runtime`
 export const DRAWIO_API = `${BASE}/drawio`
@@ -20,8 +21,10 @@ export const DRAWIO_API = `${BASE}/drawio`
 const MAX_DIAGRAM_BYTES = 10 * 1024 * 1024
 export const MAX_DRAWIO_BYTES = MAX_DIAGRAM_BYTES
 
-/** 运行时根目录：<plugin>/vendor/drawio/ */
-export const RUNTIME_ROOT = fileURLToPath(new URL('../../vendor/drawio/', import.meta.url))
+/** 运行时根目录：<DSH_HOME>/storages/dsh-ym-mindmap/webapp（由 WebappInstaller 管理；测试可注入 root）。 */
+let runtimeRootOverride = null
+export function setRuntimeRoot(root) { runtimeRootOverride = root || null }
+export function getRuntimeRoot() { return runtimeRootOverride }
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -55,10 +58,12 @@ function allowOrigin(pathname) {
 }
 
 function guardRuntimeFile(rel) {
+  const root = runtimeRootOverride
+  if (!root) return null
   const requested = String(rel || '').replace(/\\/g, '/').replace(/^\/+/, '')
   if (!requested || requested.includes('\0')) return null
-  const candidate = normalize(join(RUNTIME_ROOT, requested))
-  const relToRoot = relative(RUNTIME_ROOT, candidate)
+  const candidate = normalize(join(root, requested))
+  const relToRoot = relative(root, candidate)
   if (!relToRoot || relToRoot.startsWith('..') || relToRoot.includes(`..${sep}`) || /^[A-Za-z]:/.test(relToRoot)) return null
   return candidate
 }
@@ -69,6 +74,12 @@ function guardRuntimeFile(rel) {
  */
 export async function serveRuntime(req, res, subRoute) {
   if (subRoute !== '/runtime' && !subRoute.startsWith('/runtime/')) return false
+  if (!runtimeRootOverride) {
+    // 编辑器资源还没安装：引导客户端去拉 webapp-status / 启动下载。
+    res.writeHead(409, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+    res.end(JSON.stringify({ ok: false, error: 'webapp not installed', action: 'install', statusUrl: `${DRAWIO_API}/webapp-status` }))
+    return true
+  }
   const raw = subRoute.slice('/runtime'.length) || '/index.html'
   const decoded = (() => { try { return decodeURIComponent(raw) } catch { return raw } })()
   const fileRel = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '')
@@ -116,8 +127,20 @@ export async function handleDrawioApi(req, res, subRoute, ctx, helpers) {
   const readBody = helpers.readBody
   const getWorkspace = helpers.getWorkspace
   const resolveDrawioScope = helpers.resolveDrawioScope
-  const route = subRoute.slice('/drawio'.length) // /save | /meta
+  const installer = helpers.installer
+  const route = subRoute.slice('/drawio'.length) // /save | /meta | /webapp-status
   const method = String(req.method || 'GET').toUpperCase()
+
+  // 编辑器资源状态 / 启动下载：GET 查询，POST 启动（或加入）安装。
+  if (route === '/webapp-status' && (method === 'GET' || method === 'POST')) {
+    if (!installer) return sendJson(res, { ok: false, error: 'installer unavailable' }, 500)
+    try {
+      const snap = method === 'POST' ? await installer.ensure() : await installer.status()
+      return sendJson(res, { ok: true, ...snap })
+    } catch (e) {
+      return sendJson(res, { ok: false, error: String(e?.message ?? e) }, 500)
+    }
+  }
 
   if (route === '/save' && method === 'POST') {
     const body = await readBody(req, MAX_DIAGRAM_BYTES + 64 * 1024)

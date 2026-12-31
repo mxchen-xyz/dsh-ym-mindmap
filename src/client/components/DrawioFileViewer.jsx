@@ -84,6 +84,8 @@ export function DiagramViewer(props) {
   const [saveAsOpen, setSaveAsOpen] = React.useState(false)
   const [saveAsName, setSaveAsName] = React.useState('')
   const [toolbarMsg, setToolbarMsg] = React.useState('')
+  const [webapp, setWebapp] = React.useState(null)   // 编辑器资源状态 {phase,ready,received,total,message} | null=查询中
+  const [webappAttempt, setWebappAttempt] = React.useState(0)
 
   // 顶部工具条上的相对路径（相对会话 cwd），路径本身作为 title 提示。
   const relPath = (() => {
@@ -193,6 +195,30 @@ export function DiagramViewer(props) {
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null }
   }, [])
 
+  // 编辑器资源（webapp）状态机：查询 → 未装则 POST 启动下载 → 轮询到 ready / error。
+  React.useEffect(() => {
+    let cancelled = false
+    let timer
+    let started = false
+    const tick = async () => {
+      try {
+        const snap = await fetch(`${BASE}/drawio/webapp-status`, { method: started ? 'GET' : 'POST' }).then((x) => x.json())
+        if (cancelled) return
+        started = true
+        if (!snap || snap.ok === false) { setWebapp({ phase: 'error', ready: false, received: 0, total: 0, message: (snap && snap.error) || '状态接口不可用' }); return }
+        setWebapp(snap)
+        if (snap.ready) return
+        if (snap.phase === 'error') return
+        timer = setTimeout(tick, 700)
+      } catch (e) {
+        if (!cancelled) setWebapp({ phase: 'error', ready: false, received: 0, total: 0, message: String(e && e.message || e) })
+      }
+    }
+    setWebapp(null)
+    tick()
+    return () => { cancelled = true; if (timer) clearTimeout(timer) }
+  }, [webappAttempt])
+
   // 冲突后从磁盘载入最新版本
   const reloadFromDisk = async () => {
     setStatus('读取中…')
@@ -256,10 +282,53 @@ export function DiagramViewer(props) {
     : (saved || readyRef.current) ? '已同步' : '已同步'
   const btnStyle = { font: 'inherit', padding: '2px 8px', cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 6, background: 'var(--dsw-alias-bg-overlay)', color: 'var(--dsw-alias-label-primary)' }
 
+  // 编辑器资源未就绪：下载进度面板（首次使用一次性下载，之后完全离线）。
+  const fmtMB = (n) => (Number.isFinite(n) && n > 0 ? (n / 1048576).toFixed(1) + ' MB' : '—')
+  const webappPanel = () => {
+    if (webapp === null) {
+      return h('div', { className: 'mmd-drawio-fail', style: { padding: 24 } },
+        h('div', null, '正在检查图表编辑器资源…'),
+      )
+    }
+    if (webapp.phase === 'error') {
+      return h('div', { className: 'mmd-drawio-fail', style: { padding: 24 } },
+        h('div', null, '⚠️ 编辑器资源不可用'),
+        h('div', { className: 'mmd-drawio-fail-hint', style: { wordBreak: 'break-all' } }, webapp.message || '未知错误'),
+        h('div', { className: 'mmd-drawio-fail-hint' }, '首次使用需要联网下载一次 draw.io 资源包（约 52MB）；下载后完全离线。请检查网络后重试。'),
+        h('button', { type: 'button', style: btnStyle, onClick: () => setWebappAttempt((n) => n + 1) }, '重试'),
+      )
+    }
+    const ratio = webapp.total > 0 ? Math.min(1, webapp.received / webapp.total) : 0
+    const text = webapp.phase === 'downloading'
+      ? `正在下载 draw.io 编辑器（${fmtMB(webapp.received)} / ${fmtMB(webapp.total)}）`
+      : webapp.phase === 'verifying' ? '正在校验资源包完整性…'
+      : webapp.phase === 'extracting' ? '正在解压编辑器资源…'
+      : '正在准备图表编辑器…'
+    return h('div', { className: 'mmd-drawio-fail', style: { padding: 24, alignItems: 'flex-start', textAlign: 'left' } },
+      h('div', { style: { fontWeight: 600 } }, webapp.phase === 'downloading' ? '首次使用：正在下载图表编辑器' : '正在准备图表编辑器'),
+      h('div', { style: { opacity: 0.85 } }, text),
+      h('div', { style: { height: 6, borderRadius: 3, background: 'rgba(127,127,127,0.25)', overflow: 'hidden', width: '100%', maxWidth: 420 } },
+        h('div', { style: { height: '100%', width: Math.round(ratio * 100) + '%', background: 'var(--dsw-alias-brand-primary, #3b6fe0)', transition: 'width 200ms linear' } }),
+      ),
+      h('div', { className: 'mmd-drawio-fail-hint' }, '资源包只下载一次，之后完全离线。图纸始终以 .drawio 文件保存在当前工作区。'),
+    )
+  }
+
   if (failed) {
     return h('div', { className: 'mmd-drawio-fail', style: { padding: 16, height: '100%', boxSizing: 'border-box' } },
       h('div', null, '⚠️ ' + failed),
       h('div', { className: 'mmd-drawio-fail-hint' }, '本地 draw.io 运行时资源没加载出来；请刷新页面重试，或检查插件 vendor/drawio 是否完整。'),
+    )
+  }
+
+  // webapp 未就绪 → 渲染进度面板（不渲染 iframe）
+  if (!webapp || !webapp.ready) {
+    return h('div', { className: 'mmd-drawio-viewer', style: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, width: '100%' } },
+      h('div', { className: 'mmd-drawio-toolbar', style: { display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', fontSize: 12, borderBottom: '1px solid rgba(127,127,127,0.25)' } },
+        h('span', { style: { fontWeight: 600, whiteSpace: 'nowrap' } }, '图表编辑器'),
+        h('span', { style: { flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: path }, relPath || path),
+      ),
+      h('div', { style: { flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } }, webappPanel()),
     )
   }
 
