@@ -2,24 +2,18 @@
  * dsh-ym-mindmap — build.mjs
  *
  * 产出 lib/client.js：`window.__ModuleLoader__.load({ id, factory })` 形态的客户端 bundle。
- * 做法：把 src/client/** + src/shared/** + locale 的模块放进一张小模块表（CJS 风格），
- * 并把 mind-elixir dist（ESM）改写成 CJS 内联进来（DSH client bundle 不能运行期 import npm）。
+ * 做法：把 src/client/** + src/shared/** + locale 的模块放进一张小模块表（CJS 风格）；
+ * react / react-dom 由 DSH 客户端运行时提供（factory 的 require 直通）。
  *
  * 用法：node build.mjs
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ID = 'dsh-ym-mindmap-dev'
 const outFile = join(root, 'lib', 'client.js')
-
-const meJsPath = join(root, 'node_modules', 'mind-elixir', 'dist', 'MindElixir.js')
-const meCssPath = join(root, 'node_modules', 'mind-elixir', 'dist', 'MindElixir.css')
-for (const p of [meJsPath, meCssPath]) {
-  if (!existsSync(p)) throw new Error(`missing input: ${p} — run npm install mind-elixir first`)
-}
 
 // ---- gather client modules -------------------------------------------------
 const modules = {}
@@ -74,20 +68,6 @@ for (const name of readdirSync(join(root, 'src', 'client', 'styles'))) {
   }
 }
 
-// ---- inline mind-elixir (ESM → CJS) ---------------------------------------
-const meJs = readFileSync(meJsPath, 'utf8')
-const meCss = readFileSync(meCssPath, 'utf8')
-const exportRe = /export\s*\{([\s\S]*?)\};/
-const exportMatch = meJs.match(exportRe)
-if (!exportMatch) throw new Error('MindElixir dist: no export statement found')
-const specList = exportMatch[1].split(',').map((s) => s.trim()).filter(Boolean)
-  .map((spec) => {
-    const m = spec.match(/^(\w+)\s+as\s+(\w+)$/)
-    if (!m) throw new Error(`unexpected export spec: ${spec}`)
-    return `${JSON.stringify(m[2])}: ${m[1]}`
-  }).join(', ')
-const meCjs = meJs.replace(exportRe, `module.exports = { ${specList} };`)
-
 // ---- assemble factory body -------------------------------------------------
 const defs = Object.entries(modules)
   .map(([id, code]) => `__CODE__[${JSON.stringify(id)}] = function (module, exports, require) {\n${code}\n};`)
@@ -97,11 +77,6 @@ const factoryBody = `
 var __CODE__ = {};
 var __MODS = {};
 ${defs}
-
-// mind-elixir kernel 内联（ESM 已改 CJS）
-__CODE__['mind-elixir'] = function (module, exports) {
-${meCjs}
-};
 
 function __resolve(from, spec) {
   var stack = from.split('/').slice(0, -1);
@@ -123,20 +98,6 @@ function __load(id) {
   __CODE__[id](module, module.exports, req);
   return module.exports;
 }
-
-window.__DSH_MINDE_MINDELIXIR__ = (function () { var m = __load('mind-elixir'); return m.default || m; })();
-(function () { try { Object.assign(window.__DSH_MINDE_MINDELIXIR__, __load('mind-elixir')); } catch (e) {} })();
-
-(function () {
-  if (typeof document === 'undefined') return;
-  var tagId = ${JSON.stringify(PLUGIN_ID + '/MindElixir.css')};
-  if (document.querySelector('style[data-plugin-css="' + tagId + '"]')) return;
-  var tag = document.createElement('style');
-  tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};
-  tag.dataset.pluginCss = tagId;
-  tag.textContent = ${JSON.stringify(meCss)};
-  document.head.appendChild(tag);
-})();
 
 module.exports = __load('src/client/index.js');
 `
