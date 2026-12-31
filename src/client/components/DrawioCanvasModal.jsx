@@ -14,7 +14,7 @@ import { BASE } from '../../shared/constants.js'
 
 // ui=kennedy：完整编辑器（菜单栏、形状面板、格式面板都在）；ui=min 是极简模式。
 const RUNTIME_URL = (dark) =>
-  `${BASE}/runtime/index.html?embed=1&proto=json&spin=1&offline=1&local=1&ui=kennedy&libraries=1&configure=1&noExitBtn=1&saveAndExit=0&dark=${dark ? '1' : '0'}`
+  `${BASE}/runtime/index.html?embed=1&proto=json&spin=1&offline=1&local=1&ui=kennedy&lang=zh&libraries=1&configure=1&noExitBtn=1&saveAndExit=0&dark=${dark ? '1' : '0'}`
 
 const LOAD_TIMEOUT_MS = 20000
 

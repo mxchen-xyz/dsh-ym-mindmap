@@ -14,7 +14,7 @@ export const DRAWIO_VIEWER_ID = 'dsh-ym-mindmap:drawio'
 export const RUNTIME_URL = (dark) =>
   // ui=kennedy：完整编辑器（菜单栏 文件/编辑/查看/排列/…、左侧形状面板、右侧格式面板都在）。
   // ui=min 是极简模式，没有这些。侧栏太窄时 draw.io 会自己收起左右面板，把标签页拖出去即可全宽。
-  `${BASE}/runtime/index.html?embed=1&proto=json&spin=1&offline=1&local=1&ui=kennedy&libraries=1&configure=1&noExitBtn=1&saveAndExit=0&dark=${dark ? '1' : '0'}`
+  `${BASE}/runtime/index.html?embed=1&proto=json&spin=1&offline=1&local=1&ui=kennedy&lang=zh&libraries=1&configure=1&noExitBtn=1&saveAndExit=0&dark=${dark ? '1' : '0'}`
 
 const LOAD_TIMEOUT_MS = 20000
 
