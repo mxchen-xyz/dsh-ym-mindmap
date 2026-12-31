@@ -128,7 +128,8 @@ const { pathToFileURL } = require('node:url')
     req.on = (ev, fn) => { if (ev === 'data') queueMicrotask(() => fn(raw)); if (ev === 'end') queueMicrotask(fn); return req }
     await handler(req, r); return r
   }
-  // 未安装：409 + 引导 action
+  // 未安装（root 指向空目录）：409 + 引导 action（与机器是否真装过无关）
+  rt.setRuntimeRoot(path.join(wsRoot, '.webapp-missing'))
   const notInstalled = await rtGet(`${BASE}/runtime/index.html`)
   assert.equal(notInstalled.status, 409, 'webapp 未安装时 runtime 返回 409')
   const ni = JSON.parse(String(notInstalled.body))

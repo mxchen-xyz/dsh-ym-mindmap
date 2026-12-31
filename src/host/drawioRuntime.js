@@ -13,7 +13,7 @@ import { stat, readFile } from 'node:fs/promises'
 import { extname, join, normalize, relative, sep } from 'node:path'
 import { BASE } from '../shared/constants.js'
 import { confine } from './confine.js'
-import { DRAWIO_VERSION, DRAWIO_SHA256 } from './webappInstall.js'
+import { DRAWIO_VERSION, DRAWIO_SHA256, resolveDshHome } from './webappInstall.js'
 
 export const RUNTIME_BASE = `${BASE}/runtime`
 export const DRAWIO_API = `${BASE}/drawio`
@@ -25,6 +25,13 @@ export const MAX_DRAWIO_BYTES = MAX_DIAGRAM_BYTES
 let runtimeRootOverride = null
 export function setRuntimeRoot(root) { runtimeRootOverride = root || null }
 export function getRuntimeRoot() { return runtimeRootOverride }
+/** 生产默认根：与 WebappInstaller 的落盘位置一致。 */
+function defaultRuntimeRoot() {
+  try { return join(resolveDshHome(), 'storages', 'dsh-ym-mindmap', 'webapp') } catch { return null }
+}
+function activeRuntimeRoot() {
+  return runtimeRootOverride || defaultRuntimeRoot()
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -58,7 +65,7 @@ function allowOrigin(pathname) {
 }
 
 function guardRuntimeFile(rel) {
-  const root = runtimeRootOverride
+  const root = activeRuntimeRoot()
   if (!root) return null
   const requested = String(rel || '').replace(/\\/g, '/').replace(/^\/+/, '')
   if (!requested || requested.includes('\0')) return null
@@ -74,8 +81,18 @@ function guardRuntimeFile(rel) {
  */
 export async function serveRuntime(req, res, subRoute) {
   if (subRoute !== '/runtime' && !subRoute.startsWith('/runtime/')) return false
-  if (!runtimeRootOverride) {
+  const root = activeRuntimeRoot()
+  if (!root) {
     // 编辑器资源还没安装：引导客户端去拉 webapp-status / 启动下载。
+    res.writeHead(409, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+    res.end(JSON.stringify({ ok: false, error: 'webapp not installed', action: 'install', statusUrl: `${DRAWIO_API}/webapp-status` }))
+    return true
+  }
+  // 根目录在但 index.html 缺失（安装中断/被清）→ 同样引导重装。
+  try {
+    const entry = await stat(join(root, 'index.html'))
+    if (!entry.isFile()) throw new Error('not a file')
+  } catch {
     res.writeHead(409, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
     res.end(JSON.stringify({ ok: false, error: 'webapp not installed', action: 'install', statusUrl: `${DRAWIO_API}/webapp-status` }))
     return true
