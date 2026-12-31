@@ -175,6 +175,37 @@ export async function handleDrawioApi(req, res, subRoute, ctx, helpers) {
     }
   }
 
+  // 新建空白 draw.io：在工作区 <dir>（默认 docs/diagrams）下自动取 untitled-N.drawio，避免重名。
+  if (route === '/new' && method === 'POST') {
+    const body = await readBody(req, 64 * 1024)
+    const ws = resolveDrawioScope ? resolveDrawioScope(ctx, body) : getWorkspace(ctx, String(body.workspaceId ?? ''))
+    if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
+    try {
+      const dirRel = String(body.dir || 'docs/diagrams').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+      if (dirRel.split('/').some((s) => s === '..' || s === '.')) return sendJson(res, { ok: false, error: 'invalid dir' }, 400)
+      const { mkdir, writeFile, access } = await import('node:fs/promises')
+      const { dirname } = await import('node:path')
+      const dirAbs = confine(ws.path, dirRel)
+      await mkdir(dirAbs, { recursive: true })
+      let pick = ''
+      for (let n = 1; n <= 200; n++) {
+        const rel = `${dirRel}/untitled-${n}.drawio`
+        const abs = confine(ws.path, rel)
+        try { await access(abs) } catch {
+          const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="app.diagrams.net"><diagram id="page-1" name="Page-1"><mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>\n'
+          await writeFile(abs, xml, 'utf8')
+          pick = rel
+          break
+        }
+      }
+      if (!pick) return sendJson(res, { ok: false, error: '无法生成新的图纸文件名（目录里已有 200 个 untitled-N.drawio）' }, 409)
+      const version = await versionOf(confine(ws.path, pick))
+      return sendJson(res, { ok: true, path: pick, version })
+    } catch (e) {
+      return sendJson(res, { ok: false, error: String(e?.message ?? e) }, 400)
+    }
+  }
+
   return sendJson(res, { ok: false, error: 'unknown drawio api' }, 404)
 }
 
