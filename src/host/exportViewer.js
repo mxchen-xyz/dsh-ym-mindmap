@@ -151,7 +151,7 @@ const CORE = `
     if (k === 'map') { var ml = (P.mapLinks || {})[node.mapRef.mapId]; if (ml) location.href = ml; else showModal('<div class=\"mmd-loading\">子导图未导出</div>', node.text); return }
     if (k === 'sess') { var sl = (P.sessionLinks || {})[node.sessionRef.sessionId]; if (sl) location.href = sl; return }
   })
-  canvas.addEventListener('wheel', function (e) { e.preventDefault(); zoom.scale = Math.max(0.3, Math.min(2, zoom.scale + (e.deltaY < 0 ? 0.08 : -0.08))); applyZoom() }, { passive: false })
+  canvas.addEventListener('wheel', function (e) { e.preventDefault(); zoom.scale = Math.min(3, Math.max(0.1, zoom.scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); applyZoom() }, { passive: false })
   var drag = null
   canvas.addEventListener('mousedown', function (e) { if (e.target.closest('.md-node')) return; drag = { x: e.clientX, y: e.clientY, tx: zoom.tx, ty: zoom.ty } })
   window.addEventListener('mousemove', function (e) { if (!drag) return; zoom.tx = drag.tx + e.clientX - drag.x; zoom.ty = drag.ty + e.clientY - drag.y; applyZoom() })
