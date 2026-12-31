@@ -364,3 +364,7 @@
 /* drawio 官方编辑器不可用提示 */
 .mmd-drawio-fail{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:24px;color:var(--dsw-alias-label-primary);font-size:13.5px}
 .mmd-drawio-fail-hint{font-size:12px;color:var(--dsw-alias-label-secondary);max-width:420px;line-height:1.7}
+
+/* drawio 画布（better-sidebar 编辑器内）：隐藏 better-sidebar 自带的路径输入行，
+   只保留我们自己的单条工具栏（对齐 dsh-drawio 的图一样式）。仅当我们的 viewer 渲染时生效。 */
+[data-sidebar-surface="editor"]:has(.mmd-drawio-viewer) > [class*="editorHeader"] { display: none !important; }
