@@ -42,7 +42,7 @@ assert.ok(indexSrc.includes("ctx.get('uiWorkspace')"), '应通过 ctx.get 读可
 const injectMatch = indexSrc.match(/const inject\s*=\s*\[([^\]]*)\]/)
 assert.ok(injectMatch, 'index.js 应有 inject 数组')
 const declared = injectMatch[1].split(',').map((s) => s.trim().replace(/['"]/g, '')).filter(Boolean)
-const ctxAccess = [...indexSrc.matchAll(/ctx\.(\w+)/g)].map((m) => m[1]).filter((n) => !['get', 'effect', 'slots', 'locale'].includes(n))
+const ctxAccess = [...indexSrc.matchAll(/ctx\.(\w+)/g)].map((m) => m[1]).filter((n) => !['get', 'effect', 'slots', 'locale', 'inject'].includes(n))
 for (const name of new Set(ctxAccess)) assert.ok(declared.includes(name), `ctx.${name} 必须声明在 inject 里`)
 
 

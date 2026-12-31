@@ -624,20 +624,24 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   // 首选 betterSidebar.openFile（会按 extension 找到我们的 viewer）；没装 better-sidebar 时退到 DSH 原生 sidebarRight.openResource。
   const openDrawio = (path) => {
     const workspaceRoot = String(map?.path || '').replace(/[\\/]\.dsh[\\/].*$/, '')
-    const bs = betterSidebar || (typeof window !== 'undefined' ? window.__betterSidebar : undefined)
+    // betterSidebar 可能是个 ref 包装（服务晚到/卸载时会被更新），解包取最新值。
+    let bs = betterSidebar
+    if (bs && typeof bs === 'object' && 'current' in bs) bs = bs.current
+    if (!bs && typeof window !== 'undefined') bs = window.__betterSidebar
     if (bs && typeof bs.openFile === 'function') {
       try {
         bs.openFile({ sessionId: sessionId || '', ...(workspaceRoot ? { cwd: workspaceRoot } : {}) }, String(path))
         return
       } catch (e) { /* fall through */ }
     }
+    // 没有 better-sidebar：走 DSH 原生右侧栏（sidebarRightTabs 会认领 *.drawio）。
     if (sidebarRight && typeof sidebarRight.openResource === 'function' && sessionId) {
       try {
         sidebarRight.openResource(sessionFileAddress(sessionId, workspaceRoot, path))
         return
       } catch (e) { /* fall through */ }
     }
-    setNotice('打不开 draw.io 编辑器：请安装并启用 dsh-better-sidebar，或在右侧栏文件树点开 ' + String(path).split('/').pop())
+    setNotice('打不开 draw.io 编辑器：请在右侧栏文件树点开 ' + String(path).split('/').pop())
   }
   // Word / Excel / txt：先走 DSH 文档浮窗（已定 B），openResource 不可用/抛错 → 回落自家 FilePreviewModal
   const openNonMdPreview = (path) => { if (openFileFloat(path)) return; openFilePreview(path) }
