@@ -115,12 +115,13 @@ export async function handleDrawioApi(req, res, subRoute, ctx, helpers) {
   const sendJson = helpers.sendJson
   const readBody = helpers.readBody
   const getWorkspace = helpers.getWorkspace
+  const resolveDrawioScope = helpers.resolveDrawioScope
   const route = subRoute.slice('/drawio'.length) // /save | /meta
   const method = String(req.method || 'GET').toUpperCase()
 
   if (route === '/save' && method === 'POST') {
     const body = await readBody(req, MAX_DIAGRAM_BYTES + 64 * 1024)
-    const ws = getWorkspace(ctx, String(body.workspaceId ?? ''))
+    const ws = resolveDrawioScope ? resolveDrawioScope(ctx, body) : getWorkspace(ctx, String(body.workspaceId ?? ''))
     if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
     try {
       const abs = locateDrawio(ws, body.path)
@@ -144,7 +145,8 @@ export async function handleDrawioApi(req, res, subRoute, ctx, helpers) {
 
   if (route === '/meta' && method === 'GET') {
     const u = new URL(req.url || '/', 'http://127.0.0.1')
-    const ws = getWorkspace(ctx, u.searchParams.get('workspaceId') ?? '')
+    const scopeInput = { workspaceId: u.searchParams.get('workspaceId') ?? '', sessionId: u.searchParams.get('sessionId') ?? '', cwd: u.searchParams.get('cwd') ?? '' }
+    const ws = resolveDrawioScope ? resolveDrawioScope(ctx, scopeInput) : getWorkspace(ctx, scopeInput.workspaceId)
     if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
     try {
       const abs = locateDrawio(ws, u.searchParams.get('path') ?? '')
@@ -159,7 +161,8 @@ export async function handleDrawioApi(req, res, subRoute, ctx, helpers) {
   // 读文本（带 version）——给画布 load 用；/file-preview 已有 text 但没 version，这里补一个轻量接口
   if (route === '/read' && method === 'GET') {
     const u = new URL(req.url || '/', 'http://127.0.0.1')
-    const ws = getWorkspace(ctx, u.searchParams.get('workspaceId') ?? '')
+    const scopeInput = { workspaceId: u.searchParams.get('workspaceId') ?? '', sessionId: u.searchParams.get('sessionId') ?? '', cwd: u.searchParams.get('cwd') ?? '' }
+    const ws = resolveDrawioScope ? resolveDrawioScope(ctx, scopeInput) : getWorkspace(ctx, scopeInput.workspaceId)
     if (!ws) return sendJson(res, { ok: false, error: 'workspace not found' }, 404)
     try {
       const abs = locateDrawio(ws, u.searchParams.get('path') ?? '')

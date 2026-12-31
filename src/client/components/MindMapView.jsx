@@ -21,7 +21,6 @@ import { stateOf as sessionStateOf } from '../lib/sessionState.js'
 import { sessionFileAddress } from '../lib/fileAddress.js'
 import { buildBranchPrompt, countSubtree } from '../lib/branchPrompt.js'
 import { mergeChildMapIntoParent } from '../lib/mapMerge.js'
-import { DrawioCanvasModal } from './DrawioCanvasModal.jsx'
 
 export function isHttpUrl(url) { return /^https?:\/\//i.test(String(url ?? '')) }
 
@@ -183,6 +182,7 @@ export function createMindMapView(React, extras = {}) {
 
     const uiWorkspace = props.uiWorkspace || extras.uiWorkspace
     const sidebarRight = props.sidebarRight || extras.sidebarRight
+    const betterSidebar = props.betterSidebar || extras.betterSidebar
     const uiConversation = props.uiConversation || extras.uiConversation
     const sessions = props.sessions || extras.sessions
 
@@ -194,7 +194,7 @@ export function createMindMapView(React, extras = {}) {
         genNote ? h('div', { className: 'mmd-toast' }, genNote) : null)
     }
     return h('div', { className: 'dsh-ym-mindmap-root', ref: rootRef },
-      h(MindMapCanvas, { React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessions, sessionStatus, sessionId, onReload: () => setTick((n) => n + 1) }))
+      h(MindMapCanvas, { React, map, workspaceId, t, uiWorkspace, sidebarRight, betterSidebar, uiConversation, sessions, sessionStatus, sessionId, onReload: () => setTick((n) => n + 1) }))
   }
 }
 
@@ -214,7 +214,7 @@ export function EmptyStateView({ React, onCreate, onGenerate, t }) {
 }
 
 // ── 画布（preview 的 .canvas + .canvastop）──────────────────────
-export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebarRight, uiConversation, sessions, sessionStatus, sessionId, onReload }) {
+export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebarRight, betterSidebar, uiConversation, sessions, sessionStatus, sessionId, onReload }) {
   const h = React.createElement
   const canvasRef = React.useRef(null)
   const worldRef = React.useRef(null)
@@ -227,7 +227,6 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
   const [zoom, setZoom] = React.useState({ scale: 1, tx: 0, ty: 0 })
   const [docModal, setDocModal] = React.useState(null)  // {path, content, mode}
   const [fileModal, setFileModal] = React.useState(null) // {path, loading, data|error}（图片/Excel/PDF/Word 预览）
-  const [drawioModal, setDrawioModal] = React.useState(null) // {path, text}（内置 drawio 画布）
   const [sessModal, setSessModal] = React.useState(null) // {sessionId, loading, data|error}
   const [renaming, setRenaming] = React.useState(null)  // {id, value}
   const [panel, setPanel] = React.useState(null)       // {type:'doc'|'sess', nodeId}
@@ -621,19 +620,25 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
       else setFileModal({ path, data: j })
     } catch (e) { setFileModal({ path, error: String(e) }) }
   }
-  // drawio 节点 → 本地 draw.io 运行时画布（vendor/drawio，离线；/runtime 静态 + /drawio API）。
-  // 读：GET /drawio/read（带 version）→ 打开画布；写：POST /drawio/save（baseVersion 乐观锁）。
-  const openDrawio = async (path) => {
-    try {
-      const r = await fetch(`${BASE}/drawio/read?workspaceId=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}`).then((x) => x.json())
-      if (!r || r.ok === false) { setFileModal({ path, error: (r && r.error) || '读取失败' }); return }
-      setDrawioModal({ path, text: r.text ?? '', version: r.version || '', workspaceId })
-    } catch (e) { setNotice('打开 drawio 失败：' + (e && e.message ? e.message : e)) }
+  // drawio 节点 → 右侧栏的 draw.io 编辑器（同 dsh-drawio：better-sidebar 的 .drawio 文件查看器）。
+  // 首选 betterSidebar.openFile（会按 extension 找到我们的 viewer）；没装 better-sidebar 时退到 DSH 原生 sidebarRight.openResource。
+  const openDrawio = (path) => {
+    const workspaceRoot = String(map?.path || '').replace(/[\\/]\.dsh[\\/].*$/, '')
+    const bs = betterSidebar || (typeof window !== 'undefined' ? window.__betterSidebar : undefined)
+    if (bs && typeof bs.openFile === 'function') {
+      try {
+        bs.openFile({ sessionId: sessionId || '', ...(workspaceRoot ? { cwd: workspaceRoot } : {}) }, String(path))
+        return
+      } catch (e) { /* fall through */ }
+    }
+    if (sidebarRight && typeof sidebarRight.openResource === 'function' && sessionId) {
+      try {
+        sidebarRight.openResource(sessionFileAddress(sessionId, workspaceRoot, path))
+        return
+      } catch (e) { /* fall through */ }
+    }
+    setNotice('打不开 draw.io 编辑器：请安装并启用 dsh-better-sidebar，或在右侧栏文件树点开 ' + String(path).split('/').pop())
   }
-  const saveDrawio = (path, text, baseVersion) => fetch(`${BASE}/drawio/save`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ workspaceId, path, content: text, baseVersion }),
-  }).then((x) => x.json())
   // Word / Excel / txt：先走 DSH 文档浮窗（已定 B），openResource 不可用/抛错 → 回落自家 FilePreviewModal
   const openNonMdPreview = (path) => { if (openFileFloat(path)) return; openFilePreview(path) }
   // 丢失的文件 → 「＋ 新建此文件」：走 POST /docraw/new（同一个接口），成功后打开编辑页。
@@ -1029,12 +1034,6 @@ export function MindMapCanvas({ React, map, workspaceId, t, uiWorkspace, sidebar
     // 文档弹窗
     docModal ? h(DocModalView, { React, workspaceId, modal: docModal, setModal: setDocModal, onSaved: () => reloadCurrent?.() }) : null,
     fileModal ? h(FilePreviewModal, { React, modal: fileModal, setModal: setFileModal }) : null,
-    drawioModal ? h(DrawioCanvasModal, {
-      React, modal: drawioModal,
-      onClose: () => setDrawioModal(null),
-      onSaved: () => reloadCurrent?.(),
-      saveWithVersion: (next, baseVersion) => saveDrawio(drawioModal.path, next, baseVersion),
-    }) : null,
     // 会话弹窗（点会话节点）
     sessModal ? h(SessionModalView, { React, modal: sessModal, setModal: setSessModal, sessionTitle: sessionTitleOf(sessModal.sessionId), onOpenSession: openSessionById }) : null,
     // 绑文档 / 绑会话 面板

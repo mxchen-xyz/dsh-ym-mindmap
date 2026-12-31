@@ -7,6 +7,7 @@
  */
 const { registerConversationView } = require('./slots/conversationView.js')
 const { createMindMapView } = require('./components/MindMapView.jsx')
+const { createDiagramViewerDescriptor, DRAWIO_VIEWER_ID } = require('./components/DrawioFileViewer.jsx')
 const { PLUGIN_ID, NS } = require('../shared/constants.js')
 const zh = require('../../locale/zh.json')
 const en = require('../../locale/en.json')
@@ -42,15 +43,27 @@ function apply(ctx) {
   let MindMapView = undefined
   let uiWorkspace = undefined
   let sidebarRight = undefined
+  let betterSidebar = undefined
   let uiConversation = undefined
   let sessions = undefined
   try { uiWorkspace = ctx.get ? ctx.get('uiWorkspace') : undefined } catch (e) { /* ignore */ }
   try { sidebarRight = ctx.get ? ctx.get('sidebarRight') : undefined } catch (e) { /* ignore */ }
+  try { betterSidebar = ctx.get ? ctx.get('betterSidebar') : undefined } catch (e) { /* ignore */ }
   try { uiConversation = ctx.get ? ctx.get('uiConversation') : undefined } catch (e) { /* ignore */ }
   try { sessions = ctx.get ? ctx.get('sessions') : undefined } catch (e) { /* ignore */ }
   try {
     const React = require('react')
-    if (React && typeof React.createElement === 'function') MindMapView = createMindMapView(React, { uiWorkspace, sidebarRight, uiConversation, sessions })
+    if (React && typeof React.createElement === 'function') {
+      MindMapView = createMindMapView(React, { uiWorkspace, sidebarRight, betterSidebar, uiConversation, sessions })
+      // dsh-better-sidebar：注册 `.drawio` 文件查看器（右侧栏打开 .drawio 文件时使用真正的 draw.io 画布）。
+      // betterSidebar 可能在 apply 时尚未就绪，延迟后再取一次。
+      if (betterSidebar && typeof betterSidebar.registerFileViewer === 'function') {
+        try {
+          if (ctx.effect) ctx.effect(() => betterSidebar.registerFileViewer(createDiagramViewerDescriptor(React)), DRAWIO_VIEWER_ID)
+          else betterSidebar.registerFileViewer(createDiagramViewerDescriptor(React))
+        } catch (e) { /* duplicate id / already registered */ }
+      }
+    }
   } catch (e) { /* React 由浏览器模块表提供 */ }
   if (!MindMapView) return undefined
   return registerConversationView(ctx, t, MindMapView)

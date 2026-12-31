@@ -19,7 +19,7 @@ import { BASE, MAX_SAVE_BYTES } from '../shared/constants.js'
 import { fileKindOf, FILE_KIND_LABEL } from '../shared/filekinds.js'
 import { confine } from './confine.js'
 import { parseMarkdown, renderMarkdown, countNodes, declaresMindmap, findNode } from './markdown.js'
-import { listWorkspaces, getWorkspace, memberSessions, readWorkspaceMap, writeWorkspaceMap, newMapMarkdown } from './workspace.js'
+import { listWorkspaces, getWorkspace, memberSessions, readWorkspaceMap, writeWorkspaceMap, newMapMarkdown, withWorkspacePath } from './workspace.js'
 import { readDocRaw, saveDocRaw, docThumb, listDocs, listTree, newDoc, newFolder } from './docs.js'
 import { activityFromEvents } from './sessionActivity.js'
 import { transcriptFromEvents } from './sessionTranscript.js'
@@ -82,7 +82,7 @@ export function createHandler(ctx) {
       }
       // drawio 文件 API（乐观锁写回 / 版本查询 / 带 version 读取）
       if (route.startsWith('/drawio/')) {
-        return handleDrawioApi(req, res, route, ctx, { sendJson, readBody, getWorkspace })
+        return handleDrawioApi(req, res, route, ctx, { sendJson, readBody, getWorkspace, resolveDrawioScope })
       }
 
       if (route === '/workspaces' && method === 'GET') {
@@ -345,6 +345,42 @@ export function createHandler(ctx) {
 /** 读原始 md 文件，供调用方校验 declaresMindmap。 */
 export async function readTextOrEmpty(path) {
   try { return await readFile(path, 'utf8') } catch { return '' }
+}
+
+/**
+ * 给 drawio 文件 API 解析作用域：优先 workspaceId；否则用 sessionId / cwd
+ * （dsh-better-sidebar 的 .drawio 文件查看器只拿到 sessionId + cwd，没有 workspaceId）。
+ *
+ * cwd 只接受本机可用的绝对目录（host 端不信任客户端传入的任意相对路径）；
+ * 拿 session cwd 时先问 ctx.sessions（权威），再退到客户端给的绝对 cwd。
+ */
+function resolveDrawioScope(ctx, input) {
+  const workspaceId = String(input.workspaceId ?? '')
+  if (workspaceId) return getWorkspace(ctx, workspaceId)
+  const sessionId = String(input.sessionId ?? '')
+  let cwd = ''
+  if (sessionId) {
+    try {
+      const live = ctx.sessions && typeof ctx.sessions.get === 'function' ? ctx.sessions.get(sessionId) : undefined
+      if (live) cwd = String(live.header?.cwd || live.cwd || '')
+    } catch { /* fall through */ }
+  }
+  if (!cwd && input.cwd) cwd = String(input.cwd)
+  if (!cwd) return undefined
+  // 匹配已注册工作区（按 path，大小写/尾斜杠宽松比较）→ 拿 workspaceId，方便回给前端。
+  try {
+    for (const raw of (ctx.workspaceRegistry?.list?.() ?? [])) {
+      let p = ''
+      try { p = withWorkspacePath(ctx, raw).path } catch { /* skip */ }
+      if (p && sameDir(p, cwd)) return getWorkspace(ctx, raw.id)
+    }
+  } catch { /* ignore */ }
+  return { path: cwd, id: '', title: '' }
+}
+
+function sameDir(a, b) {
+  const norm = (s) => String(s || '').replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()
+  return norm(a) === norm(b)
 }
 
 /** 读一个会话的原始事件：sessionQuery（正式路径）→ sessionEventReader（测试/注入）→ 活会话 snapshot。 */
